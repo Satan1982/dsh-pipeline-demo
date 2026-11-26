@@ -139,6 +139,7 @@
 1 1c2336b118a9d8da assert.equal(backoffMs(0), 5 * MIN);
 1 1ca47aba72628748 assert.deepEqual(plan.picked, ['free/a']);
 1 1ca9185190194023 assert.equal(raw.includes('tmp-'), false);
+1 1cd941f314504cbb assert.ok(md.includes(`- ${ts} · bare-commit`));
 1 1cf59350ddfc0537 assert.equal(payload.name, 'needs-info');
 1 1cfce6d124d865d5 assert.throws(() => chunk('abc', -1), RangeError);
 1 1d2b649bfa2bfa6b assert.throws(() => addEntry([], { date: '2026-1-1', amount: 100, note: '工资' }), TypeError);
@@ -727,6 +728,7 @@
 1 98bfb0e2c7ceca59 assert.deepEqual(Object.keys(EVENT_KINDS).sort(), [
 1 98db00a56c63ae4b assert.ok(loaded[0].at, '记录必须带时间戳');
 1 98fc5c1289f42444 assert.equal(parsed.kind, 'spec');
+1 99185920c516b352 assert.ok(!md.includes('undefined'));
 1 991e105bb36067c2 assert.ok(!out.includes('runTask'));
 1 9968a8c7797ede3c assert.equal(e.nextProbeAt, '2026-10-28T00:05:00.000Z');
 1 998e4125bdb02dcd assert.equal(countVowels('AEIOU'), 5);

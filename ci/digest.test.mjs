@@ -38,6 +38,14 @@ test('渲染：空事件给出明确提示，有事件时带中文类别名', ()
   assert.ok(withRows.includes('2 行无法解析'));
 });
 
+test('渲染：events.jsonl 实际用 ts 字段（at 缺失）时不输出 undefined', () => {
+  const ts = '2026-11-26T20:42:57.3740258+08:00';
+  const md = renderMarkdown({ kept: [{ ts, kind: 'bare-commit' }], byKind: { 'bare-commit': 1 }, bad: 0 },
+    { now: new Date('2026-11-26T21:00:00+08:00'), days: 1 });
+  assert.ok(md.includes(`- ${ts} · bare-commit`));
+  assert.ok(!md.includes('undefined'));
+});
+
 test('runCli：文件不存在也 exit 0；未知参数 exit 2', () => {
   const dir = tmp();
   const outs = [];
