@@ -44,6 +44,7 @@ import { parseAudit, countFallbackEvents, summarizeS4Coverage, formatS4Coverage 
 import { attestCommit, assertHeadWitnessed, defaultChainFile } from './trust/verify.mjs';
 import { loadKeyring } from './trust/keys.mjs';
 import { redactPublicPayload } from './redact.mjs';
+import { writeAlert } from './event.mjs';
 import { fenceUntrusted, FENCE_DECLARATION } from './prompt-fence.mjs';
 import { formatFirstError, parseFirstError } from './metrics.mjs';
 import { HIGH_RISK_LABEL, defaultLaneStatsFile, findRunJs, formatLaneLine, lanePolicy, laneStats, loadLaneStats, parseLane, recordLane, runHighRiskAdapter } from './risk-lane.mjs';
@@ -401,6 +402,7 @@ const log = (m) => {
 // 无人值守时，「任务失败」「重投用完需要人工接手」「今日花费到顶」是三种必须让人知道的事。
 // 落两处：events.jsonl（digest 次日读）+ Windows 通知（当场弹）。
 // 弹窗失败只记一行：通知挂掉不该让调度器停摆（和日志同一个口径）。
+const ALERT_DIR = process.env.DSH_ALERT_DIR || path.join(homedir(), '.dsh', 'coord', 'log', 'alerts');
 const EVENTS_FILE = process.env.DSH_EVENTS_LOG || path.join(homedir(), '.dsh', 'coord', 'log', 'events.jsonl');
 // 池子快照落这里（digest 读趋势用）：默认与 events.jsonl 同目录。
 const POOL_SNAPSHOT_FILE = process.env.DSH_POOL_SNAPSHOT_LOG || path.join(homedir(), '.dsh', 'coord', 'log', 'pool-snapshot.jsonl');
@@ -423,6 +425,14 @@ function notifyEvent({ kind, issue, why, cny }) {
     appendEvent(EVENTS_FILE, rec);
   } catch (e) {
     log(`[notify] 事件落盘失败：${e.message}`);
+  }
+  // P0-2：停机单（人回来先看的那页）此前只写 events.jsonl，写 ALERT.md 的
+  // writeAlert 只存在于 event.mjs 的 CLI 路径——常驻调度器的 notifyEvent 从不走 CLI，
+  // 于是停机单永远不落盘。补上这一行。
+  try {
+    writeAlert(ALERT_DIR, rec);
+  } catch (e) {
+    log(`[notify] ALERT 落盘失败：${e.message}`);
   }
   if (NOTIFY_WEBHOOK) {
     // 不 await：通知是旁路，慢端点不能拖住调度循环。失败只记一行。
