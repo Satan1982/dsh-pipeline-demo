@@ -177,6 +177,9 @@ async function startTaskProxy(kind, tag) {
 function writeStrongPatch(model) {
   STRONG_MODEL_NAME = model;
   const file = path.join(LOG_DIR, 'headless-model-free-strong.generated.yml');
+  // 2026-12-06：modelscope 免费档实测 insufficient balance（直 curl 两模型均 429 余额不足），
+  // 而 OpenRouter 的 openrouter/free 别名实测可用（自动路由到池内免费模型）。
+  // 两个 provider 都写：modelscope 充值恢复后把默认改回它即可，agent 侧不必动。
   const yml = [
     '# 调度器启动时按免费池健康快照生成，不要手改。',
     '- id: llm-pi-ai',
@@ -197,10 +200,24 @@ function writeStrongPatch(model) {
     '            maxTokens: 16384',
     '            input:',
     '              - text',
+    '      openrouter:',
+    '        displayName: OpenRouter free pool',
+    '        apiKeyEnv: OPENROUTER_API_KEY',
+    '        api: openai-completions',
+    '        baseURL: https://openrouter.ai/api/v1',
+    '        defaultContextWindow: 131072',
+    '        defaultMaxTokens: 16384',
+    '        models:',
+    '          - id: openrouter/free',
+    '            name: openrouter/free (free pool alias)',
+    '            contextWindow: 131072',
+    '            maxTokens: 16384',
+    '            input:',
+    '              - text',
     '- id: agent-default-model',
     '  config:',
-    '    provider: modelscope',
-    `    model: ${model}`,
+    '    provider: openrouter',
+    '    model: openrouter/free',
   ].join(NL) + NL;
   if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
   writeFileSync(file, yml);

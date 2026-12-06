@@ -30,13 +30,17 @@ export const MODEL_ROUTES = {
   'moonshotai/Kimi-K2.7-Code': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: true },
   'deepseek-ai/DeepSeek-V4.1-Flash-1017': { endpoint: 'https://api-inference.modelscope.cn/v1/chat/completions', cred: 'MODELSCOPE_API_TOKEN', paid: false },
   'ZhipuAI/GLM-5.2': { endpoint: 'https://api-inference.modelscope.cn/v1/chat/completions', cred: 'MODELSCOPE_API_TOKEN', paid: false },
+  // 2026-12-06：modelscope 免费档实测余额不足；OpenRouter 的 openrouter/free 别名实测可用。
+  // 默认评审模型切到它，modelscope 恢复后改回（DEFAULT_REVIEW_MODEL 一处）。
+  'openrouter/free': { endpoint: 'https://openrouter.ai/api/v1/chat/completions', cred: 'OPENROUTER_API_KEY', paid: false },
 };
 
 export function routeFor(model) {
   return MODEL_ROUTES[model] || { endpoint: DEFAULT_ENDPOINT, cred: CRED_KEY, paid: true };
 }
 
-export const DEFAULT_REVIEW_MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash-1017';
+// modelscope 余额不足期间临时切 openrouter/free（免费池别名，实测可用）；恢复后改回 modelscope 模型。
+export const DEFAULT_REVIEW_MODEL = 'openrouter/free';
 const DEFAULT_ENDPOINT = 'https://api.siliconflow.cn/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 240_000;
 // 凭证文件里那条 ref 的键名，拆开拼是为了不被「看起来像密钥赋值」的扫描规则误伤。
