@@ -1278,8 +1278,11 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     // issue 打了 model:strong 就用强模型路由；复杂任务用 29B 容易漏改
     // 第一次用便宜模型，失败后升级：29B 在长推理任务上会撞 TPM 限流而停在计划阶段，
     // 与其让同一个弱模型重试三次，不如第二次就换 DeepSeek-V4.1-Flash。
+    // model:free 的免费档本身就是强档 patch（modelscope 免费模型），首跑也要给——
+    // 否则入口 fail-closed（2s exit=1、0 token），调度器误判「免费池不可用」无限挂起（2026-12-06 #248 实测）。
+    const freeOnly = (issue.labels ?? []).some((l) => l.name === 'model:free');
     const forceStrong = (issue.labels ?? []).some((l) => l.name === 'model:strong');
-    const useStrong = forceStrong || attempt > 1;
+    const useStrong = forceStrong || attempt > 1 || freeOnly;
     // 改门禁脚本默认被评审层阻断，issue 打 allow:gate 才放行（人工在 issue 上表态）
     const allowGate = (issue.labels ?? []).some((l) => l.name === 'allow:gate');
     const runEnv = { PATH: CHILD_PATH };
@@ -1297,7 +1300,6 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     // 已经有任务在跑时这个任务必然重叠，硬用免费档会互相挤、最后一齐超时。
     // 这种情况下改走 deepseek-flash（并发 2500，空闲 1/4 元每百万 tokens，一单约 ¥0.1）。
     const forcePaidLabel = (issue.labels ?? []).some((l) => l.name === 'model:paid');
-    const freeOnly = (issue.labels ?? []).some((l) => l.name === 'model:free');
     const overlap = RUNNING_TASKS > 1;
     const quotaPaid = FORCE_PAID.has(n);
     forcePaid = forcePaidLabel;
