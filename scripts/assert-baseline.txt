@@ -36,6 +36,7 @@
 1 0745beb2f3182e62 assert.match(text, /^exit=0/);
 1 07cead639b56ec64 assert.equal(r.code, 'auto-merge-disabled');
 1 07d5cbd9a1de054a assert.equal(redactPublic(''), '');
+1 0813743c49625a68 assert.equal(SCRIPT.includes("auto) export DSH_PERMISSION_MODE=\"workspace-write\""), true, 'auto 应映射为 workspace-write');
 1 086792f86f1127ca assert.equal(summarize([{ result: 'warn' }, { result: 'fail' }]), 'fail');
 1 08f7ff1da03cd7f8 assert.equal(readFileSync(file, 'utf8'), original, '跑完必须还原文件');
 1 093e6ad184539a9b assert.equal(existsSync(path.join(ROOT, 'ci', 'headless-local.yml')), false, '本地路由文件应已删除');
@@ -73,6 +74,7 @@
 1 0f97ace485ba1460 assert.match(String(r.why), /./);
 1 0f98f04241274434 assert.equal(square(-3), 9);
 1 0fb40ab2d3833935 assert.equal(r.ok, true, 'ALERT 写成即算成功');
+1 1030fa6d5ee6cafa assert.throws(() => runtimeMode(undefined), /非法内部档/);
 1 103a0d7c0d21268f assert.ok(r.findings.some((f) => f.severity === 'warn' && f.rule === 'diff-large'));
 1 10acaf75209275dd assert.match(body, /去掉 `needs-info`、重新打 `agent:ready`/);
 1 10db7411361d2743 assert.equal(w.result, 'warn');
@@ -205,6 +207,7 @@
 1 272810f7a39559af assert.equal(checkEvidence({ declared: 'pass', code: 0, out: 'ok\nVERDICT: PASS' }).result, 'pass');
 1 2757f20402e1f1fa assert.equal(DISPATCH.includes(retry), true, '重试必须沿用同一个 attempt（不推高重试预算）');
 2 2782517a4c65f558 assert.equal(run, EXIT_FAIL);
+1 27962db155611de4 assert.equal(runtimeMode('AUTO'), 'workspace-write');
 1 27b6d60756bf3e60 assert.equal(targets.some((p) => p.endsWith('dispatch.mjs')), true); // 生产脚本在范围内
 1 2836807e46ca1537 assert.equal('env' in JSON.parse(readFileSync(path.join(jobDir, 'job.json'), 'utf8')), false);
 1 287b259b905fb6b4 assert.match(text, /gate_bytes_sha256=abc123/);
@@ -330,6 +333,7 @@
 1 411b04110872e33a assert.equal(sumUsage('').steps, 0);
 1 411f30fa2ad66f6f assert.equal(set.has('ghost'), false);
 1 4130087e065aeee8 assert.throws(() => chunk('abc', NaN), RangeError);
+1 4187e3c82af40798 assert.equal(runtimeMode('ask'), 'read-only');
 1 41c76d28c405b985 assert.equal(redactPublicPayload('POST', '/repos/a/b/issues/1/labels', labels), labels);
 1 4212ad4eb367644e assert.equal(average([1, 2, 3]), 2);
 1 424adecfbf29f264 assert.equal(cand.gate.sha256, originHash, 'gate 哈希只能代表 origin 门禁字节，不能掺进基线数据');
@@ -422,6 +426,7 @@
 1 538964fcc26b0689 assert.equal(soft.verdict, 'PASS');
 1 53b9591074180607 assert.ok(!body.includes('<c>'));
 1 542001a196d83f22 assert.equal(testPathFor('src/ledger.js'), 'src/ledger.test.mjs');
+1 542126d85f2c2b71 assert.equal(runtimeMode('never'), 'read-only');
 1 546b0971e805cb58 assert.equal(isPalindrome('hello'), false);
 2 5472ab9d99af661c assert.equal(merged.verdict, 'block');
 1 54e4960bb9d3c3a0 assert.equal(MAX_LIMIT, 5000);
@@ -455,6 +460,7 @@
 1 5a5a925dad7c7be8 assert.ok(text.endsWith('\n'));
 1 5aaa31426238ae1c assert.throws(() => parseSumArgs(['--month', '2026-13']), TypeError);
 1 5acdf6c93f18b88b assert.match(r.reason, /high-risk/);
+1 5aecefc083d3c24e assert.equal(SCRIPT.includes("read-only|workspace-write|danger-full-access)"), true, '旧调用方的运行时档应原样透传');
 1 5b0dd0eae15a8bd8 assert.equal(entries[1].amount, 100);
 3 5b33eae3f9da9455 assert.equal(r.mode, 'ask');
 1 5b51fe8522105592 assert.match(body, /缺少验收命令/);
@@ -481,7 +487,6 @@
 1 608cd5c4b0584bad assert.ok(sec.rules.length > 0, `模板节「${title}」没有规则条目`);
 1 60ad515fc2e7555f assert.equal(fib(0), 0);
 1 60b6c6b3c613cdd7 assert.match(merged.escalatedFrom, /没有按格式返回 JSON/);
-1 60da06fd57d486ff assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-auto}"'), true);
 1 6107689f9c33d685 assert.throws(() => topoLevels(parseTasks(cyclic)), /依赖成环/);
 1 615c91b68d5d6b95 assert.equal(isFreePoolDown('no available model for this route'), true);
 1 61a9fd1f02fa9fbf assert.equal(gateLogName(229, 1), 'gate-issue-229-attempt-1.log');
@@ -549,6 +554,7 @@
 1 6f1291a52d1f89cd assert.equal(median([1, 2, 3, 4]), 2.5);
 1 6f1307a067e95bf6 assert.equal(isTrustedLabeler([{ actor: { login: 'stranger' } }], trusted).ok, false);
 1 6f32c2ce3ae49e21 assert.equal(single.ok, true);
+1 6f4aca5c6e3ec36e assert.equal(typeof RUNTIME_MODES[m], 'string');
 1 7007615c6ec76d51 assert.equal(loaded.length, 2);
 1 7062b3aa3f965cb8 assert.deepEqual(parseVerdict('全部断言通过'), { verdict: 'unknown', reason: '' });
 1 707e5adb2f87ab50 assert.match(body, /没有给出具体原因/);
@@ -741,6 +747,7 @@
 1 93fa0285ac54bf03 assert.equal(redactPublic(text), text);
 1 93ff978a68f2812d assert.equal(DEFAULT_JOB_DIR.includes('.worktrees'), false);
 3 942ec0deb920c9c3 assert.equal(windowDays(), WINDOW_DAYS);
+1 9436a854ed43ed34 assert.equal(runtimeMode('auto'), 'workspace-write');
 1 94689f14ae303042 assert.match(formatUsage(u), /统计不到/);
 1 946c15de2dc9b8f6 assert.equal(entries.length, 1);
 1 946c74abad07c9fa assert.throws(() => fib(-1), TypeError);
@@ -933,6 +940,7 @@
 1 b65c951c4dd864a3 assert.equal(DISPATCH.includes('心跳：每轮把锁的时间刷成现在'), false, '旧的循环内心跳又回来了');
 1 b65fa5acf75b9df5 assert.equal(b.delta, a.delta);
 1 b67dfd82baeee498 assert.deepEqual(missingLabels(existing), ['agent:blocked:manual']);
+1 b6885b70a3ad86a5 assert.throws(() => runtimeMode(''), /非法内部档/);
 1 b6a8e9c283ae253c assert.equal(commandPolicy('cat D:/code/.secrets/github-token.txt').ok, false);
 1 b6c5c89a5e292dd6 assert.equal(costCny(u, 'deepseek-ai/DeepSeek-V4.1-Flash-1017', off), 0);
 1 b6d1afb179e2921a assert.equal(merged.findings.length, 2);
@@ -957,6 +965,7 @@
 1 b909ebfaff358a80 assert.equal(s.excludeSha, sha256(Buffer.from('node_modules/\n', 'utf8')));
 1 b94ffe7af69a4e4b assert.match(text, /不是当前可用性/);
 1 b97601f10f2c6c66 assert.match(p, /reverseWords\(""\) 返回 ""/);
+1 b9a07af6ce1e2c7c assert.throws(() => runtimeMode('workspace-write'), /非法内部档/);
 1 b9e18d9858dbb718 assert.deepEqual(r.unknown, []);
 1 b9e334ae8ab6253f assert.equal(roundTo(2.5, 0), 3);
 1 b9f6d70e1786e7d4 assert.match(r.why, /EPERM/);
@@ -1004,6 +1013,7 @@
 1 c2e6246b333c7d57 assert.equal(targets.some((p) => p.endsWith('model-route-lint.test.mjs')), false); // ⑤ 测试文件
 1 c34f2e331bacde66 assert.equal(back.kind, 'blocked-manual');
 1 c376b10368dc6b02 assert.deepEqual(args, { date: '2026-10-01', amount: 100, note: 'salary', file: 'ledger.json' });
+1 c40588ea5a61e046 assert.equal(SCRIPT.includes('PERMISSION_RAW="${DSH_PERMISSION_MODE:-auto}"'), true, '默认策略档应为 auto');
 1 c40e7d1ce2bd630b assert.equal(autoMergeAllowed(PILOT_REPO, parseAllowlist('')), false);
 1 c472b006b5fcbe49 assert.equal(headlessKind('Now I will add the function', '', 0), 'agent-no-change');
 1 c47ccc56232070f2 assert.equal(u.inputTokens, 150);
@@ -1303,6 +1313,7 @@
 1 fa2b5bba8f39dd2b assert.match(text, /较窗口首日：中位 ok 20 → 22（Δ\+2）/);
 1 fa424e742fb44593 assert.equal(median([1, 3, 2]), 2);
 1 fa5a58382b44e9c9 assert.equal(r.findings[0].rule, 'semantic-unparseable');
+1 fa833a641f338413 assert.deepEqual(Object.keys(RUNTIME_MODES).sort(), ['ask', 'auto', 'never']);
 1 fa9cd155eb0e3eb9 assert.equal(a.count, 2);
 1 fad6c72e33c48029 assert.equal(up.seen.length, 1);
 1 fb201fb82fec0771 assert.equal(toFahrenheit(100), 212);

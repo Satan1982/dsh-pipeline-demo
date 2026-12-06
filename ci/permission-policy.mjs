@@ -104,6 +104,24 @@ export function decideOp(op, mode) {
   return { decision: 'allow', mode: m, reason: `档=${m}：低风险操作「${o}」自动放行` };
 }
 
+// 运行时沙箱模式映射（2026-12-06 实测修正）：headless 运行时 sandbox-policy 插件直接读
+// DSH_PERMISSION_MODE，合法值只有 read-only | workspace-write | danger-full-access
+// （非法值 ValidationError → 整棵服务树 pending：working-directory/fs/工具全挂，
+// eval-06/07 补跑失败即此根因）。内部三档是策略层语义，运行时档是执行层事实：
+//   auto → workspace-write：生产常态，工作区内可写。
+//   ask  → read-only：无人值守没有审批人，写操作「停下等人」退化为「不写」
+//          （fail-closed；人在线的交互会话走审批门，不用本映射）。
+//   never→ read-only：同执行层事实，策略层另加 never deny（凭据/基线/推送）。
+export const RUNTIME_MODES = Object.freeze({ auto: 'workspace-write', ask: 'read-only', never: 'read-only' });
+
+export function runtimeMode(mode) {
+  const m = normFlag(mode);
+  if (!PERMISSION_MODES.includes(m)) {
+    throw new Error(`runtimeMode 收到非法内部档「${m ?? '(空)'}」（合法值：${PERMISSION_MODES.join(' / ')}）`);
+  }
+  return RUNTIME_MODES[m];
+}
+
 // 唯一 impure seam：读 DSH_PERMISSION_MODE（默认 auto，方案 B.3）。
 // 非法值 fail-closed：抛错而不是静默回退——入口层据此 exit 1。
 export function modeFromEnv(env = process.env) {

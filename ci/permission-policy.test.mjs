@@ -9,10 +9,12 @@ import {
   ASK_OPS,
   NEVER_OPS,
   PERMISSION_MODES,
+  RUNTIME_MODES,
   decide,
   decideOp,
   modeFromEnv,
   normalizeLane,
+  runtimeMode,
 } from './permission-policy.mjs';
 
 test('合法档位恰好三档：ask / auto / never', () => {
@@ -133,4 +135,32 @@ test('modeFromEnv：默认 auto，非法值抛错（入口层据此 exit 1）', 
   assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: '' }), 'auto');
   assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'NEVER' }), 'never');
   assert.throws(() => modeFromEnv({ DSH_PERMISSION_MODE: 'workspace-write' }), /非法/);
+});
+
+// ---- runtimeMode（策略档 → 运行时档，2026-12-06 实测修正）----
+
+test('runtimeMode：auto→workspace-write（生产常态）', () => {
+  assert.equal(runtimeMode('auto'), 'workspace-write');
+  assert.equal(runtimeMode('AUTO'), 'workspace-write');
+});
+
+test('runtimeMode：ask→read-only（无人值守没有审批人，「停下等人」退化为「不写」）', () => {
+  assert.equal(runtimeMode('ask'), 'read-only');
+});
+
+test('runtimeMode：never→read-only（策略层另加 never deny）', () => {
+  assert.equal(runtimeMode('never'), 'read-only');
+});
+
+test('runtimeMode：非法档抛错（fail-closed，不静默映射）', () => {
+  assert.throws(() => runtimeMode('workspace-write'), /非法内部档/);
+  assert.throws(() => runtimeMode(''), /非法内部档/);
+  assert.throws(() => runtimeMode(undefined), /非法内部档/);
+});
+
+test('RUNTIME_MODES 与三档一一对应（映射表无遗漏档位）', () => {
+  assert.deepEqual(Object.keys(RUNTIME_MODES).sort(), ['ask', 'auto', 'never']);
+  for (const m of PERMISSION_MODES) {
+    assert.equal(typeof RUNTIME_MODES[m], 'string');
+  }
 });

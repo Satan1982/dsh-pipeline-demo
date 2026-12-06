@@ -37,10 +37,32 @@ if [ -d "$BUNDLE/node/bin" ]; then
 fi
 export PNPM_CLI="${PNPM_CLI:-$BUNDLE/pnpm/bin/pnpm.cjs}"
 
-# 权限分档（方案 B）：三档 ask/auto/never，默认 auto（低风险自动放行）。
-# 旧的单一档 workspace-write 已被三档取代；显式传旧值时代理原样透传（本入口不解释），
-# 只有三个新档参与下面的互斥与 DRY 契约。
-export DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-auto}"
+# 权限分档（方案 B）：策略档 ask/auto/never（dispatch 注入的就是它），映射成运行时档。
+# 运行时 sandbox-policy 插件直接读 DSH_PERMISSION_MODE，合法值只有
+# read-only | workspace-write | danger-full-access（2026-12-06 实测：传 auto →
+# ValidationError → working-directory/fs/全部工具 pending，eval-06/07 补跑失败的根因）。
+# 映射（ci/permission-policy.mjs runtimeMode 同源）：auto→workspace-write；
+# ask→read-only（无人值守没有审批人，「停下等人」退化为「不写」，fail-closed）；
+# never→read-only（策略层另加 never deny：凭据/基线/推送）。
+# 旧调用方直接给运行时档（workspace-write 等）：按旧单一档=auto 解释，执行原样透传。
+PERMISSION_RAW="${DSH_PERMISSION_MODE:-auto}"
+case "$PERMISSION_RAW" in
+  ask|auto|never)
+    PERMISSION_POLICY="$PERMISSION_RAW"
+    case "$PERMISSION_RAW" in
+      auto) export DSH_PERMISSION_MODE="workspace-write" ;;
+      ask|never) export DSH_PERMISSION_MODE="read-only" ;;
+    esac
+    ;;
+  read-only|workspace-write|danger-full-access)
+    PERMISSION_POLICY="auto"
+    export DSH_PERMISSION_MODE="$PERMISSION_RAW"
+    ;;
+  *)
+    echo "DSH_PERMISSION_MODE 非法：$PERMISSION_RAW（策略档 ask/auto/never，或运行时档 read-only/workspace-write/danger-full-access）" >&2
+    exit 1
+    ;;
+esac
 
 # worktree 的 owner 是 Administrator，低权 agent 跑 git 会报 dubious ownership。修复放在
 # dsh-agent 的用户级 .gitconfig（[safe] directory=*，由提权通道写入），**不要**用 GIT_CONFIG_* env：
@@ -52,8 +74,8 @@ ALLOW_CREDS="${DSH_HEADLESS_ALLOW_CREDS:-0}"
 # never 档 × 凭据读取显式互斥（方案 B，fail-closed：沿用本脚本 :84-92 的显式 exit 1 风格）：
 # never = 永不放行（含读凭据），却又要开 CREDS，等于把「永不放行」静默降级成「放行」——
 # 这是安全洞，宁可 exit 1。放在读凭据之前：冲突时连凭据文件都不碰（不读凭据）。
-if [ "$DSH_PERMISSION_MODE" = "never" ] && [ "$ALLOW_CREDS" = "1" ]; then
-  echo "权限互斥：DSH_PERMISSION_MODE=never 与 DSH_HEADLESS_ALLOW_CREDS=1 不能同开（never 档永不放行读凭据）" >&2
+if [ "$PERMISSION_POLICY" = "never" ] && [ "$ALLOW_CREDS" = "1" ]; then
+  echo "权限互斥：策略档 never 与 DSH_HEADLESS_ALLOW_CREDS=1 不能同开（never 档永不放行读凭据）" >&2
   exit 1
 fi
 
@@ -82,8 +104,9 @@ fi
 
 if [ "${DSH_HEADLESS_DRY:-}" = "1" ]; then
   # 那 6 行是给机器读的契约，别往里加字段。
-  # permission_mode（方案 B）是权限分档的规范键；mode= 是旧契约保留，值同源。
-  echo "mode=$DSH_PERMISSION_MODE"
+  # mode= 策略档（ask/auto/never，dispatch 注入口径）；permission_mode= 运行时档
+  # （read-only/workspace-write/danger-full-access，sandbox-policy 实际收到的值）。
+  echo "mode=$PERMISSION_POLICY"
   echo "permission_mode=$DSH_PERMISSION_MODE"
   echo "keys=$([ "$ALLOW_CREDS" = "1" ] && echo on || echo off)"
   echo "patch=$PATCH"

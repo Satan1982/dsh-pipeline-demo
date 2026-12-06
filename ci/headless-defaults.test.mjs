@@ -18,8 +18,12 @@ const DISPATCH = readFileSync(path.join(ROOT, 'ci', 'dispatch.mjs'), 'utf8');
 
 test('默认权限档是 auto（方案 B 三档分档），且没有任何代码路径默认设 danger-full-access', () => {
   assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE:-danger-full-access'), false);
-  // 方案 B（2026-12-06）：旧的单一档 workspace-write 被 ask/auto/never 三档取代，默认 auto。
-  assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-auto}"'), true);
+  // 方案 B（2026-12-06）：策略档 ask/auto/never 默认 auto，映射成运行时档 workspace-write
+  // （2026-12-06 实测修正：sandbox-policy 只认 read-only|workspace-write|danger-full-access，
+  // 传 auto 整棵服务树 pending）。映射存在、默认策略档是 auto、旧运行时档值原样透传。
+  assert.equal(SCRIPT.includes('PERMISSION_RAW="${DSH_PERMISSION_MODE:-auto}"'), true, '默认策略档应为 auto');
+  assert.equal(SCRIPT.includes("auto) export DSH_PERMISSION_MODE=\"workspace-write\""), true, 'auto 应映射为 workspace-write');
+  assert.equal(SCRIPT.includes("read-only|workspace-write|danger-full-access)"), true, '旧调用方的运行时档应原样透传');
 });
 
 test('默认不注入真 key：三把 key 的注入都关在 ALLOW_CREDS 分支里', () => {
