@@ -764,6 +764,17 @@ async function setupWorktree(branch, wt, baseRef) {
       log(`⚠ worktree add 失败，已清理残留（remove=${rm.code} branch=${del.code}）: ${add.err.trim().slice(0, 200)}`);
       throw new Error(`worktree add 失败: ${add.err.trim()}`);
     }
+    // worktree ACL（问题1，#251 三次失败根因）：worktree 的 .git 是指向主仓
+    // .git/worktrees/<name> 的指针文件，agent（dsh-agent）默认对该子树只读 → commit 写不进。
+    // worktree 又没有独立对象库，git add/commit 写 loose object 也要主仓 .git/objects 写权。
+    // 两条都给 dsh-agent (OI)(CI)M；主仓 refs/config/hooks 不给——push/rebase 由调度器做。
+    const gd = (await run(GIT, ['rev-parse', '--git-dir'], { cwd: wt })).out.trim();
+    if (!grantDir(gd, 'M')) throw new Error(`worktree gitdir 授权失败（agent 将无法 commit）: ${gd}`);
+    // gd = <主仓>/.git/worktrees/<name>：objects 在上两级（.git）之下，不是 gitdir 的同级。
+    const gitRoot = path.dirname(path.dirname(gd));
+    const objectsDir = path.join(gitRoot, 'objects');
+    if (!grantDir(objectsDir, 'M')) throw new Error(`worktree objects 授权失败（agent 将无法 commit）: ${objectsDir}`);
+
     // 红线执行层（P0-2）：打开仓库里的钩子目录。规则在 ci/precommit.mjs，
     // agent 想「不读 AGENTS.md 硬推」时会被钩子直接挡在 commit 之前。
     const hooks = await git(['config', 'core.hooksPath', '.githooks']);
