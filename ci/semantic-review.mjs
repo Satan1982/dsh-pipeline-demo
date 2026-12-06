@@ -396,7 +396,10 @@ export function aggregateReviewers(reviewers, opts = {}) {
 export const PAID_REVIEW_MODELS = (process.env.DSH_REVIEW_PAID_MODELS || 'deepseek-flash')
   .split(',').map((x) => x.trim()).filter(Boolean);
 
-export const FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'XingChenAGI/Xing4.0-29B';
+// 2026-12-06：默认免费评审模型从 siliconflow Xing4.0-29B（已下架）改走免费池
+// pool-auto（13306 场景路由）。此前这条路径免费档必失败→降级付费 deepseek-flash
+// （key 无效 401），评审层整体不可用。
+export const FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'pool-auto';
 
 /** 并行跑付费面板；mockPaths 与 models 一一对应（测试用）。 */
 async function runPanel(options = {}) {
