@@ -44,6 +44,7 @@ import { parseAudit, countFallbackEvents, summarizeS4Coverage, formatS4Coverage 
 import { attestCommit, assertHeadWitnessed, defaultChainFile } from './trust/verify.mjs';
 import { loadKeyring } from './trust/keys.mjs';
 import { redactPublicPayload } from './redact.mjs';
+import { writeAlert } from './event.mjs';
 import { fenceUntrusted, FENCE_DECLARATION } from './prompt-fence.mjs';
 import { formatFirstError, parseFirstError } from './metrics.mjs';
 import { HIGH_RISK_LABEL, defaultLaneStatsFile, findRunJs, formatLaneLine, lanePolicy, laneStats, loadLaneStats, parseLane, recordLane, runHighRiskAdapter } from './risk-lane.mjs';
@@ -176,30 +177,41 @@ async function startTaskProxy(kind, tag) {
 function writeStrongPatch(model) {
   STRONG_MODEL_NAME = model;
   const file = path.join(LOG_DIR, 'headless-model-free-strong.generated.yml');
+  // 2026-12-06：modelscope 免费档实测 insufficient balance（直 curl 两模型均 429 余额不足），
+  // 而 OpenRouter 的 openrouter/free 别名实测可用（自动路由到池内免费模型）。
+  // 两个 provider 都写：modelscope 充值恢复后把默认改回它即可，agent 侧不必动。
   const yml = [
     '# 调度器启动时按免费池健康快照生成，不要手改。',
     '- id: llm-pi-ai',
     '  name: "@deepseek-ai/dsh-llm-pi-ai"',
     '  config:',
     '    providers:',
-    '      modelscope:',
-    '        displayName: ModelScope free',
-    '        apiKeyEnv: MODELSCOPE_API_TOKEN',
+    '      dsh-pool-auto:',
+    '        displayName: 免费池（自动路由）',
+    '        apiKeyEnv: POOL_TOKEN',
     '        api: openai-completions',
-    '        baseURL: https://api-inference.modelscope.cn/v1',
-    '        defaultContextWindow: 131072',
-    '        defaultMaxTokens: 16384',
+    '        baseURL: http://127.0.0.1:13306/v1',
     '        models:',
-    `          - id: ${model}`,
-    `            name: ${model} (free)`,
-    '            contextWindow: 131072',
-    '            maxTokens: 16384',
+    '          - id: pool-auto',
+    '            name: pool-auto（场景路由，自动换人）',
+    '            contextWindow: 1048576',
+    '            maxTokens: 8192',
     '            input:',
     '              - text',
+    '              - image',
+    '        retryPolicy:',
+    '          mode: normal',
+    '          maxRetries: 4',
+    '          retryableCodes:',
+    '            - EMPTY_RESPONSE',
+    '            - MALFORMED_RESPONSE',
+    '            - QUOTA',
+    '            - RATE_LIMIT',
+    '            - SERVER',
     '- id: agent-default-model',
     '  config:',
-    '    provider: modelscope',
-    `    model: ${model}`,
+    '    provider: dsh-pool-auto',
+    '    model: pool-auto',
   ].join(NL) + NL;
   if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
   writeFileSync(file, yml);
@@ -401,6 +413,7 @@ const log = (m) => {
 // 无人值守时，「任务失败」「重投用完需要人工接手」「今日花费到顶」是三种必须让人知道的事。
 // 落两处：events.jsonl（digest 次日读）+ Windows 通知（当场弹）。
 // 弹窗失败只记一行：通知挂掉不该让调度器停摆（和日志同一个口径）。
+const ALERT_DIR = process.env.DSH_ALERT_DIR || path.join(homedir(), '.dsh', 'coord', 'log', 'alerts');
 const EVENTS_FILE = process.env.DSH_EVENTS_LOG || path.join(homedir(), '.dsh', 'coord', 'log', 'events.jsonl');
 // 池子快照落这里（digest 读趋势用）：默认与 events.jsonl 同目录。
 const POOL_SNAPSHOT_FILE = process.env.DSH_POOL_SNAPSHOT_LOG || path.join(homedir(), '.dsh', 'coord', 'log', 'pool-snapshot.jsonl');
@@ -423,6 +436,14 @@ function notifyEvent({ kind, issue, why, cny }) {
     appendEvent(EVENTS_FILE, rec);
   } catch (e) {
     log(`[notify] 事件落盘失败：${e.message}`);
+  }
+  // P0-2：停机单（人回来先看的那页）此前只写 events.jsonl，写 ALERT.md 的
+  // writeAlert 只存在于 event.mjs 的 CLI 路径——常驻调度器的 notifyEvent 从不走 CLI，
+  // 于是停机单永远不落盘。补上这一行。
+  try {
+    writeAlert(ALERT_DIR, rec);
+  } catch (e) {
+    log(`[notify] ALERT 落盘失败：${e.message}`);
   }
   if (NOTIFY_WEBHOOK) {
     // 不 await：通知是旁路，慢端点不能拖住调度循环。失败只记一行。
@@ -1278,8 +1299,11 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     // issue 打了 model:strong 就用强模型路由；复杂任务用 29B 容易漏改
     // 第一次用便宜模型，失败后升级：29B 在长推理任务上会撞 TPM 限流而停在计划阶段，
     // 与其让同一个弱模型重试三次，不如第二次就换 DeepSeek-V4.1-Flash。
+    // model:free 的免费档本身就是强档 patch（modelscope 免费模型），首跑也要给——
+    // 否则入口 fail-closed（2s exit=1、0 token），调度器误判「免费池不可用」无限挂起（2026-12-06 #248 实测）。
+    const freeOnly = (issue.labels ?? []).some((l) => l.name === 'model:free');
     const forceStrong = (issue.labels ?? []).some((l) => l.name === 'model:strong');
-    const useStrong = forceStrong || attempt > 1;
+    const useStrong = forceStrong || attempt > 1 || freeOnly;
     // 改门禁脚本默认被评审层阻断，issue 打 allow:gate 才放行（人工在 issue 上表态）
     const allowGate = (issue.labels ?? []).some((l) => l.name === 'allow:gate');
     const runEnv = { PATH: CHILD_PATH };
@@ -1297,7 +1321,6 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     // 已经有任务在跑时这个任务必然重叠，硬用免费档会互相挤、最后一齐超时。
     // 这种情况下改走 deepseek-flash（并发 2500，空闲 1/4 元每百万 tokens，一单约 ¥0.1）。
     const forcePaidLabel = (issue.labels ?? []).some((l) => l.name === 'model:paid');
-    const freeOnly = (issue.labels ?? []).some((l) => l.name === 'model:free');
     const overlap = RUNNING_TASKS > 1;
     const quotaPaid = FORCE_PAID.has(n);
     forcePaid = forcePaidLabel;

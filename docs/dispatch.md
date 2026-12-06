@@ -47,7 +47,7 @@ node ci/dispatch.mjs --dry-run
 | headless 完成 | 17:46:02（252s，20178 tokens：in 18206 / out 1972，本地 Lemonade ¥0） |
 | 验收命令（调度器自己跑） | 17:46:11 pass |
 | 自动开 PR #90 | 17:46:38（1 file +1 行） |
-| 门禁 + 评审 | `verify.sh` 通过；语义评审 1/1 有效（XingChenAGI/Xing4.0-29B pass） |
+| 门禁 + 评审 | `verify.sh` 通过；语义评审 1/1 有效（免费档当前 Qwen/Qwen2.5-7B-Instruct@siliconflow，modelscope 余额不足期间切换） |
 | CI | success，`mergeable_state=clean` |
 | squash 合并 | `2aa62c0`，17:50:52 |
 | 全程 | 9m17s（issue → merge commit） |

@@ -1,0 +1,40 @@
+{
+  "run_at": "20261206-154413",
+  "workspace": "D:\\code\\dsh-pipeline-demo",
+  "tasks": {
+    "eval-01.md": {
+      "cmd": "node ci/model-route-lint.mjs",
+      "exit": 0,
+      "output": "model-route-lint: clean（扫描 52 个文件，0 违规）"
+    },
+    "eval-02.md": {
+      "cmd": "node --test ci/dispatch-load.test.mjs",
+      "exit": 0,
+      "output": "✔ dispatcher 模块可以被完整加载 (28.714ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 156.385"
+    },
+    "eval-03.md": {
+      "cmd": "node --test --test-name-pattern \"block\" ci/semantic-review.test.mjs",
+      "exit": 0,
+      "output": "✔ block 结论带出具体缺什么 (0.7086ms)\n✔ 非 JSON 输出按 block 处理（fail closed） (0.0895ms)\n✔ 缺少 verdict 的 JSON 按 block 处理 (0.0586ms)\n✔ verdict=pass 但带 block finding 时以更严格的为准 (0.0723ms)\n✔ mock 文件可以强制 block，且不调用网络 (1.6484ms)\n✔ 评审团聚合：任一模型 block 就是 block（保守） (0.212ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 62.9447"
+    },
+    "eval-04.md": {
+      "cmd": "test -s scripts/test-baseline.txt && [ \"$(grep -c . scripts/assert-baseline.txt)\" -gt 0 ] && grep -q 'test guard' scripts/verify.sh",
+      "exit": 0,
+      "output": ""
+    },
+    "eval-05.md": {
+      "cmd": "node --test ci/intake-check.test.mjs",
+      "exit": 0,
+      "output": "✔ 拆命令：去空行/注释/缩进，保留 CRLF 兼容 (0.7735ms)\n✔ 永远成功或吞掉失败的命令被识别 (0.2984ms)\n✔ 能真失败的命令放行 (0.1179ms)\n✔ 无人值守：没验收命令 / 豁免标签 / 只 echo，一律拒单 (0.5577ms)\n✔ verdict:strict：不打印 VERDICT 的验收命令拒单（#98 实测坑） (0.1954ms)\nℹ tests 5\nℹ suites 0\nℹ pass 5\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 54.1574"
+    }
+  },
+  "verdict": {
+    "all_pass": true,
+    "consistent_with_prev": true,
+    "regressions": [],
+    "added_vs_prev": [],
+    "removed_vs_prev": [],
+    "changed_vs_prev": [],
+    "has_prev": true
+  }
+}

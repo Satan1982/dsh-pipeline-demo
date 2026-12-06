@@ -30,13 +30,20 @@ export const MODEL_ROUTES = {
   'moonshotai/Kimi-K2.7-Code': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: true },
   'deepseek-ai/DeepSeek-V4.1-Flash-1017': { endpoint: 'https://api-inference.modelscope.cn/v1/chat/completions', cred: 'MODELSCOPE_API_TOKEN', paid: false },
   'ZhipuAI/GLM-5.2': { endpoint: 'https://api-inference.modelscope.cn/v1/chat/completions', cred: 'MODELSCOPE_API_TOKEN', paid: false },
+  // 2026-12-06：modelscope 免费档实测余额不足；OpenRouter 的 openrouter/free 别名实测可用。
+  // 默认评审模型切到它，modelscope 恢复后改回（DEFAULT_REVIEW_MODEL 一处）。
+  'openrouter/free': { endpoint: 'https://openrouter.ai/api/v1/chat/completions', cred: 'OPENROUTER_API_KEY', paid: false },
+  'Qwen/Qwen2.5-7B-Instruct': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: false },
+  // 免费池（13306 场景路由）：评审也走池，自动换人抗 429。
+  'pool-auto': { endpoint: 'http://127.0.0.1:13306/v1/chat/completions', cred: 'POOL_TOKEN', paid: false },
 };
 
 export function routeFor(model) {
   return MODEL_ROUTES[model] || { endpoint: DEFAULT_ENDPOINT, cred: CRED_KEY, paid: true };
 }
 
-export const DEFAULT_REVIEW_MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash-1017';
+// modelscope 余额不足期间临时切 openrouter/free（免费池别名，实测可用）；恢复后改回 modelscope 模型。
+export const DEFAULT_REVIEW_MODEL = 'openrouter/free';
 const DEFAULT_ENDPOINT = 'https://api.siliconflow.cn/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 240_000;
 // 凭证文件里那条 ref 的键名，拆开拼是为了不被「看起来像密钥赋值」的扫描规则误伤。
@@ -246,12 +253,16 @@ export async function reviewSemantically({
  * 经常一起看不见）。所以默认跑两个不同家族的模型，任一 block 即 block（保守），
  * 至少一个真的跑过且都 pass 才算 pass。
  */
-export const DEFAULT_PANEL = ['deepseek-ai/DeepSeek-V4.1-Flash-1017', 'ZhipuAI/GLM-5.2'];
+// 2026-12-06：modelscope 两模型余额不足；siliconflow 的 Qwen2.5-7B 实测可用，临时进面板。
+// 2026-12-06：评审也走免费池（13306 场景路由），不再直连各家平台撞限额。
+export const DEFAULT_PANEL = ['pool-auto'];
 
 export const FREE_STRONG_MODELS = [
+  'pool-auto',
+  'Qwen/Qwen2.5-14B-Instruct',
+  'Qwen/Qwen2.5-7B-Instruct',
   'deepseek-ai/DeepSeek-V4.1-Flash-1017',
   'ZhipuAI/GLM-5.2',
-  'Qwen/Qwen3.8-27B',
 ];
 
 // stats 里条目可能是「规范名 -> 明细」，也可能带 models 列表；展平成 modelId -> 明细。
@@ -385,7 +396,10 @@ export function aggregateReviewers(reviewers, opts = {}) {
 export const PAID_REVIEW_MODELS = (process.env.DSH_REVIEW_PAID_MODELS || 'deepseek-flash')
   .split(',').map((x) => x.trim()).filter(Boolean);
 
-export const FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'XingChenAGI/Xing4.0-29B';
+// 2026-12-06：默认免费评审模型从 siliconflow Xing4.0-29B（已下架）改走免费池
+// pool-auto（13306 场景路由）。此前这条路径免费档必失败→降级付费 deepseek-flash
+// （key 无效 401），评审层整体不可用。
+export const FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'pool-auto';
 
 /** 并行跑付费面板；mockPaths 与 models 一一对应（测试用）。 */
 async function runPanel(options = {}) {

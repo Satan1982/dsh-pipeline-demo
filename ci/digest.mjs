@@ -33,14 +33,14 @@ export function localDay(iso) {
 
 export function summarize(records, { sinceMs = Date.now() - 24 * 3600 * 1000 } = {}) {
   const kept = (records ?? []).filter((r) => {
-    const t = new Date(r.at).getTime();
+    const t = new Date(r.at ?? r.ts).getTime();
     return Number.isNaN(t) || t >= sinceMs;
   });
   const byKind = {};
   for (const r of kept) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1;
   const byDay = {};
   for (const r of kept) {
-    const d = localDay(r.at);
+    const d = localDay(r.at ?? r.ts);
     byDay[d] = (byDay[d] ?? 0) + 1;
   }
   return { kept, byKind, byDay };
@@ -58,7 +58,7 @@ export function renderMarkdown({ kept, byKind, bad = 0 }, { now = new Date(), da
   }
   lines.push('', '最近的记录：');
   for (const r of kept.slice(-10).reverse()) {
-    lines.push(`- ${r.at} · ${r.kind}${r.issue ? ` · #${r.issue}` : ''}${r.why ? ` · ${r.why}` : ''}`);
+    lines.push(`- ${r.at ?? r.ts} · ${r.kind}${r.issue ? ` · #${r.issue}` : ''}${r.why ? ` · ${r.why}` : ''}`);
   }
   if (bad) lines.push('', `⚠ ${bad} 行无法解析（已跳过，不影响其余记录）`);
   return lines.join('\n');
