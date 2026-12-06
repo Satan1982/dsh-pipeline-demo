@@ -1047,15 +1047,20 @@ function poolHealth({ now = Date.now(), ttl = POOL_PROBE_TTL_MS } = {}) {
     if (!entries.length) {
       value = { ok: false, why: '读不到免费池快照（fm.py stats 不可用）' };
     } else {
+      // 问题3（2026-12-06 反例）：池整体 ok ≠ agent 会用的免费档可用——modelscope 余额耗尽时
+      // 池里本地/别的模型仍 ok，poolHealth 却报 ok，派去 modelscope 白跑。只数编码强档候选
+      // （pickFreeModels 会路由到的那批）；stale 不算可用（等待免费、白跑不免费，:1029 口径）。
+      const statsMap = Object.fromEntries(entries.map(([k, v]) => [k, { status: String(v?.status ?? 'unknown') }]));
+      const codeModels = pickFreeModels(statsMap, FREE_STRONG_MODELS, FREE_STRONG_MODELS.length);
       const counts = {};
-      for (const [, v] of entries) {
-        const s = String(v?.status ?? 'unknown');
+      for (const m of codeModels) {
+        const s = String(statsMap[m]?.status ?? 'unknown');
         counts[s] = (counts[s] ?? 0) + 1;
       }
       const okCount = counts.ok ?? 0;
       value = okCount
-        ? { ok: true, why: `${okCount}/${entries.length} 个模型 ok` }
-        : { ok: false, why: `没有 ok 模型（${Object.entries(counts).map(([k, c]) => `${k} ${c}`).join('、')}）` };
+        ? { ok: true, why: `编码强档 ${okCount}/${codeModels.length} ok（${Object.entries(counts).map(([k, c]) => `${k} ${c}`).join('、')}）` }
+        : { ok: false, why: `编码强档没有 ok（${Object.entries(counts).map(([k, c]) => `${k} ${c}`).join('、')}）` };
     }
   } catch (e) {
     value = { ok: false, why: `探活失败：${e.message}` };
