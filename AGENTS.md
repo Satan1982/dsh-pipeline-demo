@@ -36,7 +36,7 @@ Both git installs work: `/ucrt64/bin/git` and `C:/Program Files/Git/cmd/git` —
 `CRYPT_E_NO_REVOCATION_CHECK` no longer reproduces. HTTPS *push* is still blocked (P80),
 so pushes use the SSH endpoint (`ci/land.sh` already falls back to it).
 
-Node is on PATH (bundled runtime, v24.21.0). npm is NOT bundled — only `pnpm.cjs` under
+Node is on PATH (bundled runtime; version per facts.yml#node.version). npm is NOT bundled — only `pnpm.cjs` under
 `dependencies/pnpm/bin`; `scripts/verify.sh` resolves `PNPM_CLI` itself when npm is absent
 (re-measured 2026-11-13).
 
@@ -68,7 +68,7 @@ bash /d/code/.secrets/gh-push.sh v0.1.1     # main + tag -> triggers release.yml
 When an agent in a worktree needs a cloud model (batch work, OCR, vision, translation, cheap long-tail calls), call the
 machine-wide free-pool **scene endpoint** instead of guessing a model id:
 
-- Endpoint: `http://127.0.0.1:13306/v1/<scene>/chat/completions` (`scene = bulk|code|reason|memory`; `vision` not enabled yet),
+- Endpoint: `http://127.0.0.1:<PORT>/v1/<scene>/chat/completions`（端口真值 facts.yml#port.pool；`scene = bulk|code|reason|memory`; `vision` not enabled yet）,
   OpenAI-shaped body (`messages` required; `model` is ignored), auth `Authorization: Bearer <D:\harness-home\pool\state\token.txt content>`.
 - Health / self-test: `python D:\harness-home\pool\pool.py status` and `... test bulk`.
 - The router switches candidates by failure class internally (429 / shape / quota / network / service) — do not add another retry storm;
@@ -91,7 +91,7 @@ machine-wide free-pool **scene endpoint** instead of guessing a model id:
 
 ### A. 长任务续跑
 
-- **什么时候收口**：任务完成 / 约 200 轮 / 花费 >¥3 / 上下文吃紧（Billed ≥150K、可压缩 >20K、已有 3 个压缩块）/ 宿主即将重启 / 被打断。到点就写便条，不硬撑到断线。
+- **什么时候收口**：任务完成 / 约 200 轮 / 花费 >¥3 / 上下文吃紧（Billed ≥<K>（真值 facts.yml#closeout.hard.billed）、可压缩 >20K、已有 3 个压缩块）/ 宿主即将重启 / 被打断。到点就写便条，不硬撑到断线。
 - **写便条**：
 
   ```
@@ -104,7 +104,7 @@ machine-wide free-pool **scene endpoint** instead of guessing a model id:
 - **新会话第 0 步**：先跑便条里的 `--verify`。exit≠0 = 便条已腐化 → 先用 `handoff.py --check --ws "D:\code\dsh-pipeline-demo"` 修，再干活；exit=0 且 status 是 `in-progress`/`interrupted` → **直接接着干，不等用户说继续**。
 - **自检**：`python C:\Users\Administrator\.dsh\tools\handoff.py --check --ws "D:\code\dsh-pipeline-demo"` → 期望 `checks=4 fail=0`。
 - **派下一代**（无人值守）：`node C:\Users\Administrator\.dsh\tools\auto-continue.mjs --ws "D:\code\dsh-pipeline-demo" --from-handoff --run`。熔断：存在 `C:\Users\Administrator\.dsh\coord\dispatch\stop.flag` 就停手不派。
-- **无人值守三件套**：全权限会话 + broker 提权通道 + 重启授权，缺一即断；单任务自重启 ≤3 次、broker 投递 ≤5 次，超限写 blocked 便条停下。
+- **无人值守三件套**：全权限会话 + broker 提权通道 + 重启授权，缺一即断；单任务自重启 ≤3 次、broker 投递 ≤<N> 次（真值 facts.yml#broker.deliver_max），超限写 blocked 便条停下。
 
 ### B. 重启（Desktop 宿主只有这一条路）
 
