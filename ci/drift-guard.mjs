@@ -12,8 +12,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './gate-snapshot.mjs';
 
-/** 既有产物目录：主仓出现这些新增条目不算漂移（.logs/ .worktrees/ dist/ 是调度链自己写的）。 */
-export const ALLOW_PREFIXES = ['.logs/', '.worktrees/', 'dist/', '.backups/'];
+/** 既有产物目录：主仓出现这些新增条目不算漂移（.logs/ .worktrees/ dist/ 是调度链自己写的）。
+ *  #255 反例（2026-12-06）：state/eval/ 是跑批 job 的产物目录——eval 批任务与 agent 任务并发时，
+ *  跑批 job 往主仓 state/eval/results/ 写 JSON，漂移守卫把并发写入者误判成 agent 偷改主仓。
+ *  跑批产物不算 agent 漂移，纳入白名单。 */
+export const ALLOW_PREFIXES = ['.logs/', '.worktrees/', 'dist/', '.backups/', 'state/eval/'];
 
 export const DEFAULT_GIT = process.env.DSH_GIT || 'C:/Program Files/Git/cmd/git.exe';
 
