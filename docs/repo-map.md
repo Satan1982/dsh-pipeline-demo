@@ -17,6 +17,7 @@ dsh-pipeline-demo/
 │   ├── review.mjs             # 机械规则评审（只看 diff 形状）
 │   ├── event.mjs              # 事件落盘 + ALERT.md 停机单原子写
 │   ├── plan.mjs               # 规格 → 任务批量建单（--graph/--dry/--create）
+│   ├── constitution-gate.mjs  # 宪法机械评审门（Spec Kit 第 0 环：constitution.md 存在+五节齐全）
 │   ├── land.sh                # 一次性落地（门禁+提交+验签+push+镜像 Gitee）
 │   ├── release.sh             # 发版（版本+tag+--push 退避重试）
 │   ├── watch.sh               # 后台等待（替代 sleep+tail 轮询）
@@ -37,7 +38,7 @@ dsh-pipeline-demo/
 │   ├── dispatch.md            # 调度器机制全解（653 行，评审团/指纹库/设计院层）
 │   ├── architecture.md        # 流水线全景（人写 issue → 机器人写码 → 三道门禁 → PR）
 │   ├── manual.md              # 人工操作手册
-│   ├── specs/                 # 规格层：_template/（模板）+ ledger/（现成样例）
+│   ├── specs/                 # 规格层：_template/（模板，含 constitution.md）+ ledger/（现成样例，含宪法样例）
 │   ├── failures.jsonl         # 失败指纹库（.gitignore 忽略，不入库）
 │   └── research/              # 产品调研（products.md 等）
 ├── governance/
@@ -69,7 +70,8 @@ dsh-pipeline-demo/
 | `scripts/verify.sh` | 唯一门禁入口：测试基线 + 断言指纹 + lint 全过才算绿；`--bless` 重算基线（v3 起不进自动流程） |
 | `ci/land.sh` | 一次性落地：跑门禁→提交→验 witness 签名链→push（https 失败回退 SSH）→镜像 Gitee |
 | `governance/keys/` | 信任链公钥 + 轮换记录（land.sh 验签依据） |
-| `ci/plan.mjs` | 规格入口：spec→tasks 表格→批量建 issue，依赖转 `dep-on:T*` 标签 |
+| `ci/plan.mjs` | 规格入口：spec→tasks 表格→批量建 issue，依赖转 `dep-on:T*` 标签；建单前过宪法门并把宪法要点注入 issue 正文 |
+| `ci/constitution-gate.mjs` | 宪法机械评审门（Spec Kit 第 0 环）：`docs/specs/<slug>/constitution.md` 存在且五节齐全才放行，缺失/缺节 exit 1；`--selftest` 四路径自测 |
 | `ci/failures.mjs` | 失败指纹库：signature 规范化 + classifyCause 归因（环境/基线/写错） |
 | `ci/distill-failures.mjs` | 指纹库蒸馏摘要写 Hindsight bank pipeline::failures（三机共享） |
 | `ci/pool-block.mjs` | 免费池不可用（余额不足/连续 0 token）→ 挂起 agent:blocked 而不是烧钱 |

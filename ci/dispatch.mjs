@@ -1273,7 +1273,10 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     }
   }
 
-  await api('POST', `/repos/${REPO}/issues/${n}/labels`, { labels: ['agent:working'] });
+  // 打 working 标签失败不拦任务：标签是审计/互斥标记，非执行前置（与 HIGH_RISK_LABEL 口径一致）。
+  // 2026-12-06 实测：调度器 token 无写权时此 POST 403 → 抛错冒出（本行在 try 外）→ 轮询出错重领同单死循环。
+  await api('POST', `/repos/${REPO}/issues/${n}/labels`, { labels: ['agent:working'] })
+    .catch((e) => log(`[issue #${n}] ⚠ 打 agent:working 标签失败（不影响任务）：${e.message}`));
 
   const branch = `agent/issue-${n}`;
   const wt = path.join(WT_ROOT, `issue-${n}`);

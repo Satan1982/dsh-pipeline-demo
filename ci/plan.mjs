@@ -6,11 +6,15 @@
 //   node ci/plan.mjs ledger --create   # 真建单
 //   node ci/plan.mjs ledger --graph    # 打印依赖树 + mermaid
 //
+// 建单前先过宪法门（Spec Kit 第 0 环）：docs/specs/<slug>/constitution.md 必须存在且
+// 五节齐全（ci/constitution-gate.mjs），不过就不建单；宪法要点注入每张 issue 正文。
+//
 // 依赖用标签表达：任务的「依赖」列写 T1,T2 → issue 上打 dep-on:T1、dep-on:T2；
 // 调度器只在这些前置 issue 关闭后才开工（见 ci/dispatch.mjs 的 depsSatisfied）。
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkConstitution, parseSections } from './constitution-gate.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
@@ -97,6 +101,17 @@ export function graphMermaid(tasks) {
   return lines.join('\n');
 }
 
+// 从宪法取每节第一条规则作为「要点」注入 issue 正文：全量注入太长，
+// 但执行 agent 至少要看到每节的可判定规则第一条，完整规则在 constitution.md。
+// 文件缺失时返回空数组（main 里的宪法门已保证存在，这里只是纯函数兜底）。
+export function constitutionPoints(slugName) {
+  const file = path.join(ROOT, 'docs', 'specs', slugName, 'constitution.md');
+  if (!existsSync(file)) return [];
+  return parseSections(readFileSync(file, 'utf8'))
+    .filter((s) => s.rules.length)
+    .map((s) => `${s.title}：${s.rules[0]}`);
+}
+
 export function issueBody(slugName, t, maxTasks) {
   const NL = String.fromCharCode(10);
   return [
@@ -111,6 +126,10 @@ export function issueBody(slugName, t, maxTasks) {
     '```bash',
     t.cmd || 'echo "VERDICT: FAIL 没写验收命令"',
     '```',
+    ``,
+    `### 宪法`,
+    `- 本单受项目宪法约束：动手前先读 docs/specs/${slugName}/constitution.md（五节齐全，机器校验：node ci/constitution-gate.mjs ${slugName}）`,
+    ...constitutionPoints(slugName).map((p) => `- ${p}`),
     ``,
     `### 约束`,
     `- 只改本任务相关文件；动手前先读 .dsh/PLAN.md 与 docs/specs/${slugName}/design.md`,
@@ -160,6 +179,16 @@ async function main() {
     console.error('tasks.md 里没解析到任务行（应为 | T1 | 标题 | 依赖 | 命令 |）');
     process.exit(1);
   }
+  // 宪法门（Spec Kit 第 0 环）：建单前校验 docs/specs/<slug>/constitution.md 存在且五节齐全，
+  // 不过就不建——宪法是 issue 的约束源，缺了它调度器拿不到机器可核对的规则集。
+  // --graph 同样过门：依赖树好看但宪法缺位时，拆出来的任务照样没有约束可依。
+  const gate = checkConstitution(slug, ROOT);
+  if (!gate.ok) {
+    console.error(`✗ 宪法门未过：${gate.errors.join('；')}`);
+    console.error(`  补 docs/specs/${slug}/constitution.md（模板：docs/specs/_template/constitution.md）`);
+    process.exit(1);
+  }
+  console.log(`宪法：docs/specs/${slug}/constitution.md（五节齐全）`);
   if (GRAPH) {
     console.log(graphText(tasks));
     console.log();

@@ -14,6 +14,7 @@
 1 0290119b4372e4b2 assert.equal(meta.gateOnly, false);
 1 02c00b202a2e6832 assert.equal(TEST_FILE_RE.test('src/demo.js'), false);
 1 02fef7c69671c475 assert.equal(plan.stale, 3);
+1 03170221510f417d assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'NEVER' }), 'never');
 1 031d834bdce81206 assert.equal(drifted.ok, false);
 1 034a857be64208b3 assert.equal(powOf(-2, 3), -8);
 1 03b38274465ea5de assert.ok(files.has(expected), `缺少对 ${expected} 的种子缺陷`);
@@ -23,7 +24,10 @@
 1 044971a6cb999b93 assert.deepEqual(parseBackoff(''), REQUEUE_BACKOFF_MS);
 1 0466b13bf5b3b0ef assert.equal(readFileSync(path.join(cand.dir, 'scripts', 'test-baseline.txt'), 'utf8'), '22 50\n',
 1 0480c77d9af35804 assert.equal(bad.code, 3);
+1 051b56fe4d5c7925 assert.ok(!NEVER_OPS.has('lint'));
+1 055ebd8c4515d9b9 assert.match(r.reason, /write/);
 1 05edc66d6d686fad assert.deepEqual(ok.unknown, [], '带值的旗标不该把值本身当未知旗标');
+1 0628a56278e747ca assert.ok(sec, `模板缺节：## ${title}`);
 1 067649496a471540 assert.deepEqual(splitCommands(''), []);
 1 06ac2aac5475ec27 assert.match(body, /### 验收命令/);
 1 06bb744c66e5480e assert.equal(countFallbackEvents(text), 2);
@@ -47,6 +51,7 @@
 1 0b0711f6fe5254fb assert.equal(u.steps, 2);
 1 0b5e0ffff796a07a assert.equal(add(-1, 1), 0);
 1 0be5dd72f05cd924 assert.match(parseRepos(null).errors[0], /数组/);
+1 0c0aae25f69c68b7 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: '' }), 'auto');
 1 0c1ad844db0e6053 assert.equal(partial.degraded, 'panel-partial');
 1 0c28f1580a654343 assert.equal(statsExpired(now - 10 * 60 * 1000, now), true, '正好 10 分钟算过期');
 1 0c3e6d03a9e344f4 assert.deepEqual(lintFile(line), []);
@@ -106,11 +111,12 @@
 3 160a1dc2184f87db assert.equal(runCli(['--bogus'], io), 2);
 1 165c4b0cd0e6613f assert.equal(isTrustedLabeler([], new Set(['writer']), '', true).ok, false);
 1 167eed46c447233d assert.equal(checkAssertDelta({ base: null, head: null }).result, 'skip');
+1 169d4f2dfd1835cb assert.equal(r.decision, 'deny');
 1 16c7fd0739029d3b assert.equal(spend.unmetered, 0);
 1 16ec195903c961b6 assert.equal(r.paused, true);
 1 16febddae11e3ef4 assert.deepEqual(tailLines('a\nb', 0), ['a', 'b']);
 1 1715ec86b662cf91 assert.throws(() => wilsonInterval(3, 2), RangeError);
-21 171d4db9216880f9 assert.equal(r.ok, false);
+24 171d4db9216880f9 assert.equal(r.ok, false);
 1 17843835dd4ed1e7 assert.equal(readFileSync(path.join(dir, 'ci', 'policy.mjs'), 'utf8'), 'export const v = 1;\n');
 1 17aa465a3d7f248f assert.deepEqual(findNewExports(diff).map((x) => x.symbol), ['alpha', 'beta', 'gamma']);
 1 17ae0739eba7f7bc assert.equal(countRefs('alpha(); alphaBeta();', 'alpha'), 1);
@@ -151,6 +157,7 @@
 1 1e650a298ff9466e assert.match(text, /按天中位 ok/);
 1 1ec4c31a0544f737 assert.equal(initials(' Ada Lovelace '), 'AL');
 1 1ecc58c263c35dbb assert.equal(staleLimitMs('once', { staleMs: STALE, beatStaleMs: 10 * MIN }), STALE);
+1 1edba557e43d3a43 assert.equal(PERMISSION_MODES.length, 3);
 1 1ef9c5e87f01d0e5 assert.equal(d.entry.requeues, 0);
 1 1f914edcd74707a9 assert.equal(rec.issue, 42);
 1 1f946da5b1fb1492 assert.match(d.detail, /没有 VERDICT 行/);
@@ -161,6 +168,7 @@
 1 20152d5a81f40274 assert.equal(summary.pass3, 2);
 1 201599a756a1dce0 assert.match(m, /T1 --> T2/);
 1 201c15ff258349b5 assert.equal(typo.unknown, true);
+1 207811ea4077d77c assert.equal(stdoutEchoes.length, 6, `干跑 stdout 行数应恒为 6（方案 B 起含 permission_mode），实际 ${stdoutEchoes.length}`);
 1 208b18b6108e0296 assert.match(section, /EACCES/);
 1 210f4ae3c8ae2650 assert.ok(Number.isFinite(interval) && interval > 0, `心跳间隔不合法：${m[1]}`);
 1 2122475bd1c89530 assert.equal(a.total, 158);
@@ -185,6 +193,7 @@
 1 248323ef7aa516e9 assert.equal(checkUnattendedIntake({ acceptanceCmds: 'bash scripts/verify.sh', labels: ['verdict:strict'] }).ok, true);
 1 249bb06e435f9fe4 assert.equal(isPeak(idle), true);
 1 252a753500049c51 assert.throws(() => divide(1, 0), RangeError);
+1 259047f5cbe9957f assert.match(r.reason, /creds-read/);
 1 25a285076db9631e assert.equal(/pause: 是（人工/.test(text), true);
 1 26066dce4a8e4a6b assert.match(body, /不是执行失败/);
 1 2607e54517f94519 assert.deepEqual(summarizeProbe(out), ['模型 B fail 429', '模型 C ok', '总计 3 个模型：2 ok / 1 fail']);
@@ -201,6 +210,7 @@
 1 287b259b905fb6b4 assert.match(text, /gate_bytes_sha256=abc123/);
 1 287cc0430a62b5f2 assert.equal(summary.n, 36);
 1 288a34971a0aff43 assert.equal(staleTargets(stats, { limit: 3 }).length, 3);
+1 288ee9c92d11408f assert.equal(r.sections.length, 5);
 1 2967014037e8ee97 assert.throws(() => titleize(null), TypeError);
 1 297875285b0ccd7f assert.equal(r.cmd, null, '--serve 是模式旗标，不是子命令');
 1 29f905ba1dd856ee assert.match(hard.lines[0], /SURVIVED ci\/demo\.mjs:2 ge-to-gt/);
@@ -242,7 +252,7 @@
 1 31f69f9de78e409b assert.equal(rec.why.length, 300);
 1 31f99ea38a49aef7 assert.ok(r.findings.some((f) => f.rule === 'no-file-change' && f.severity === 'block'));
 1 32345cc3fbfa21aa assert.equal(missing.ok, false);
-13 32364602f0692844 assert.equal(r.ok, true);
+14 32364602f0692844 assert.equal(r.ok, true);
 1 3249acb73d4e7f97 assert.match(v.why, /没有 ok 模型/);
 1 327c3361b5f5987e assert.equal(keys.size, 1);
 1 329671b9aa29b36a assert.match(formatSemantic(partial), /需人工复核/);
@@ -281,6 +291,7 @@
 1 3a853d9b33cb36b6 assert.match(seen[0].init.headers['content-type'], /json/);
 1 3aa153fb99a4c767 assert.equal(loadLaneStats(file, 1).length, 1);
 1 3aafb53b79c1ece1 assert.equal(parsed.test, 'add');
+1 3b0f109dc246ef57 assert.match(r.reason, /git-push/);
 1 3b62fb20bc3f003e assert.deepEqual(u, { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: 0 });
 1 3ba3336431710037 assert.deepEqual(listModels({ x: 'ok' }), [{ id: 'x', status: 'ok' }]);
 1 3bd75b41e9d59f05 assert.deepEqual(parseBackoff('x,,0,-5,7'), [7 * MIN]);
@@ -332,6 +343,7 @@
 1 44aed43f72e7f7cb assert.equal(titleize('a b\tc\nd'), 'A B C D');
 1 44d7d76d0f3c0d68 assert.notEqual(unfalsifiableReason(cmd), null, `${cmd} 应被判为不可判负`);
 1 4504ea416efc986c assert.equal(r.verdict, 'skipped');
+1 45b59ba9068b6191 assert.match(r.errors[0], /constitution\.md/);
 1 45c4d2f60f718b9b assert.match(formatCny(null), /价目表/);
 1 45cd9f3834a555d5 assert.match(renderPoolTrend(t, { bad: 3 }), /跳过 3 行无法解析/);
 1 45e89dc538a4fdc7 assert.deepEqual(probeArgv(['a'], { quiet: false }), ['--only', 'a']);
@@ -370,6 +382,7 @@
 1 4be59946f36a1c14 assert.equal(formatCny(0), '¥0');
 1 4bef4d6876c69c36 assert.match(block, /ownsLock\(\)/, '定时器里要确认锁还是自己的，别写别人的锁');
 1 4c142bec865a92f8 assert.equal(merged.reviewers.length, 1);
+1 4c14b0a5c970b780 assert.equal(modeFromEnv({}), 'auto');
 1 4cf0fd20de34216c assert.match(w.detail, /alpha/);
 1 4d1f48799450d386 assert.equal(isPeak(new Date('2026-10-31T10:00:00+08:00')), false); // 周六
 1 4d2f49b68dd13027 assert.equal(commandPolicy('bash scripts/verify.sh').ok, true);
@@ -378,6 +391,7 @@
 1 4d8b783e6a269324 assert.deepEqual(listModels({ b: { status: 'stale' } }), [{ id: 'b', status: 'stale' }]);
 1 4dafe07a83c5d664 assert.equal(repeatText('ab', 0), '');
 1 4dbb7cc52495ff73 assert.equal(formatLabelList(['a', 'b']), 'a、b');
+1 4dca25c6342c290a assert.deepEqual(s[0].rules, ['规则一', '规则二']);
 1 4dcd8dfa37a602b2 assert.equal(r.cmd, 'status');
 1 4e0bacafef2986da assert.equal(sessionIdOf(JSON.stringify({ type: "final", text: "ok" })), "");
 1 4e1df79173532e3e assert.equal(isTrustedAuthor({ author_association: 'NONE', user: { login: 'triage' } }, '', trusted).ok, false);
@@ -393,6 +407,7 @@
 1 50fa9f3f514c95b4 assert.ok(entries[0].dir.replace(/\\/g, '/').endsWith('code/sub/x'));
 1 511a735bad766a3c assert.equal(excerpt('ab', 5), 'ab');
 1 5180226fcfd4b97f assert.equal(slugify('---'), '');
+1 51c341a89591890b assert.deepEqual(s.map((x) => x.title), ['项目宪法', '风格约定']);
 1 51caac2ba72faeea assert.match(summary.verdict, /达标/);
 1 51d8c9656c598cf4 assert.match(md, /## 成本报表|# 成本报表/);
 1 5202bf99b44a41df assert.equal(AUTO_MERGE_ENABLED, false);
@@ -422,6 +437,7 @@
 1 56a80938cc4f9d46 assert.deepEqual(rec.files, ['ci/x.mjs']);
 1 56b2cd18e58903ae assert.match(merged.escalatedFrom, /凭证/);
 1 56e943b87634a3ad assert.equal(u.totalTokens, 175);
+1 56f92fff8f5299c2 assert.equal(r.mode, 'never', `lane=${lane} 带 creds-read 必须 never`);
 1 5723bb22f0834fc0 assert.match(out, /⚠ 本段含 2 处疑似指令式内容/);
 1 5743258298504fc6 assert.equal(classifyCause(text), '环境', `「${text}」应归为环境`);
 1 577347abff515b71 assert.match(line, /超过目标/);
@@ -430,7 +446,6 @@
 1 57dafa5a87d23abc assert.equal(divide(6, 3), 2);
 1 57ec87221b4c6392 assert.equal(slugify('foo_bar'), 'foo-bar');
 1 57f9e61034b33008 assert.match(formatRepoDrift(res), /\.env\.local/);
-1 58053018b14c8457 assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-workspace-write}"'), true);
 1 5814ec28f96508cf assert.throws(() => initials(123), TypeError);
 1 582eaed1126adbf8 assert.equal(parseRunExit(0).ok, true);
 1 5a1fe9c0d69d7e92 assert.equal(r.paused, false);
@@ -439,7 +454,9 @@
 1 5a4d2ef6d4bb8955 assert.equal(formatLabelList(['a', 'b', 'c', 'd', 'e', 'f', 'g']), 'a、b、c、d、e、f 等 7 个');
 1 5a5a925dad7c7be8 assert.ok(text.endsWith('\n'));
 1 5aaa31426238ae1c assert.throws(() => parseSumArgs(['--month', '2026-13']), TypeError);
+1 5acdf6c93f18b88b assert.match(r.reason, /high-risk/);
 1 5b0dd0eae15a8bd8 assert.equal(entries[1].amount, 100);
+3 5b33eae3f9da9455 assert.equal(r.mode, 'ask');
 1 5b51fe8522105592 assert.match(body, /缺少验收命令/);
 1 5b95371ef4ef1000 assert.equal(renderPoolSection(null), '');
 1 5bdfe531a7a9d28c assert.ok(out.includes('修复 README 的拼写错误'));
@@ -461,8 +478,10 @@
 1 5fd0acf5325efb64 assert.ok(!line.includes('\n'));
 1 5fe67e9c87bd873a assert.equal(readFileSync(path.join(dir, 'scripts', 'verify.sh'), 'utf8'), 'echo origin-gate\n');
 1 602b37fc4697fcac assert.deepEqual(staleTargets({ a: { status: 'ok' }, b: { status: 'degraded' } }), []);
+1 608cd5c4b0584bad assert.ok(sec.rules.length > 0, `模板节「${title}」没有规则条目`);
 1 60ad515fc2e7555f assert.equal(fib(0), 0);
 1 60b6c6b3c613cdd7 assert.match(merged.escalatedFrom, /没有按格式返回 JSON/);
+1 60da06fd57d486ff assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-auto}"'), true);
 1 6107689f9c33d685 assert.throws(() => topoLevels(parseTasks(cyclic)), /依赖成环/);
 1 615c91b68d5d6b95 assert.equal(isFreePoolDown('no available model for this route'), true);
 1 61a9fd1f02fa9fbf assert.equal(gateLogName(229, 1), 'gate-issue-229-attempt-1.log');
@@ -515,13 +534,17 @@
 1 6aea5f731fa528a6 assert.match(md, /共 1 个模型，ok 1 个/);
 1 6b563b2afb220424 assert.equal(d.entry.lastRequeueAt, '2026-10-28T00:05:00.000Z');
 1 6b626023a94e5004 assert.ok(md.includes('¥0.500'));
+1 6b75058070f2601f assert.equal(decide('standard', ['secrets-read']).mode, 'never');
+1 6c56a471925147d3 assert.match(r.errors[0], /宪法文件不存在/);
 1 6c9771005f2ebe81 assert.equal(formatPriorFailures('Error: 全新错误', file), '');
 1 6cb4c0e4995411a1 assert.equal(typeof mod, 'object');
+1 6ce0f67dd6393bf4 assert.ok(ALLOW_OPS.has('test'));
 1 6d0df013d9b189db assert.deepEqual(statsByCause(path.join(dir, 'nope.jsonl')), []);
 1 6d2428f97fa55287 assert.match(logs.join('\n'), /无需 witness/);
 1 6d388e6bd2288a5f assert.deepEqual(d.orphanLabels, [12]);
 1 6d3b11f0a563d6dc assert.equal(readCredential(file), 'fake-value-for-test');
 1 6d5ea4b4b9445147 assert.match(dup.errors[0], /重复/);
+1 6e15bd84fae8075f assert.match(r.reason, /未知/);
 1 6e978471b25d749b assert.ok(UNMETERED_UNIT_CNY >= 0);
 1 6f1291a52d1f89cd assert.equal(median([1, 2, 3, 4]), 2.5);
 1 6f1307a067e95bf6 assert.equal(isTrustedLabeler([{ actor: { login: 'stranger' } }], trusted).ok, false);
@@ -545,16 +568,19 @@
 1 7362bfe0eaa3fa91 assert.match(body, /不会自动重试/);
 1 73630e0664c3b916 assert.match(body, /被挂起为 `needs-info`/);
 1 73ca62e269115cea assert.throws(() => summarize([], '2026-13'), TypeError);
+1 74111c10f9e5901f assert.equal(decide('docs-typo', []).mode, 'ask');
 1 744666456de2691b assert.deepEqual(pickFreeModels({}, FREE_STRONG_MODELS, 1), ['pool-auto']);
 1 744c68c6e1c57c2b assert.equal(body.at, '2026-10-28T00:00:00.000Z');
 1 74859807755ac544 assert.match(r.problem, /读不了/);
 1 74b540a651a4bf6b assert.ok(out.includes('已截断，原长 50 字符'));
 1 74c3214719308fdd assert.ok(rec);
 1 74dc3a4e0e0c0655 assert.deepEqual(merged.reviewers.map((r) => r.model), ['m-ok', 'm-bad']);
+1 74e6873564076a31 assert.ok(r.errors.some((e) => e.includes('风格约定')), `错误应点名缺节：${r.errors.join('；')}`);
 1 74f101fcc017eed7 assert.ok(out.includes('读取'), out);
 1 74fc150b4afed0fe assert.match(perms[1], /^\s{2}contents:\s*read\s*$/m);
 1 75395f928f8a6e3a assert.ok(_internals.SUSPICIOUS.length >= 4);
 1 755e0a20a46da456 assert.equal(checkSymbolBinding({ exports: [], testSource: '' }).result, 'pass');
+1 758554578371ed80 assert.throws(() => modeFromEnv({ DSH_PERMISSION_MODE: 'workspace-write' }), /非法/);
 1 75a12177806c7982 assert.equal(DISPATCH.includes('Number(v.code) === 78 || v.spawnError === true'), true, 'spawn 失败与超时必须按不同字段区分');
 1 75b539bbffa223a8 assert.equal(autoMergeAllowed(PILOT_REPO, parseAllowlist(undefined)), true);
 1 75f3cd1b642b9699 assert.ok(start > 0, '找不到 buildPrompt');
@@ -597,6 +623,8 @@
 1 7bab105d2576272a assert.equal(allowed, EXIT_OK);
 1 7bf08c527e3baaa8 assert.ok(m, 'semantic-review.mjs 里找不到 PAID_REVIEW_MODELS 默认值');
 1 7c602516c126ef19 assert.equal(isViolation(line), true);
+1 7c7fc89bdc5c760a assert.equal(normalizeLane('lane:low'), 'high-risk');
+1 7ca33f3163d8eabe assert.match(r.reason, /rm-rf/);
 1 7cebf9bdffc19c8a assert.throws(() => titleize(42), TypeError);
 1 7cefd6d7174b59cb assert.equal(path.resolve(DEFAULT_JOB_DIR).toLowerCase().startsWith(path.resolve(JOBS_ROOT).toLowerCase()), true);
 1 7cfee2181b6d7e1f assert.deepEqual(r.removed, ['cand-old']);
@@ -620,6 +648,7 @@
 1 7fd284517b831ab7 assert.throws(() => chunk(123, 2), TypeError);
 1 8019b18031b32001 assert.deepEqual(entries.map((e) => e.repo), ['Satan1982/a', 'Satan1982/b']);
 1 8020d77882b3055d assert.equal(parsed.test, 'clamp');
+1 806b1b623a711336 assert.equal(normalizeLane(''), 'high-risk');
 1 808c3ba1206c0d2f assert.equal(capitalizeWords('hello world'), 'Hello World');
 1 80a959ec1f571450 assert.equal(e.attempt, 1);
 1 81232886f8687cf5 assert.deepEqual(byCause['写错'].issues, [2]);
@@ -639,6 +668,7 @@
 1 83c4686bdba40e64 assert.equal(fib(1), 1);
 1 84c94924a3209fd9 assert.deepEqual(res.added, [{ flag: '!!', path: '.env.local' }]);
 1 84c9b449764b1a73 assert.match(summary.verdict, /Wilson 95%/);
+3 84f49d2f34f6bd6b assert.equal(r.mode, 'never');
 1 85025ff8016492fa assert.ok(rec.why.endsWith('…'));
 1 852eee1aac5af5ff assert.deepEqual(got, [{ n: 12, dir: 'issue-12' }]);
 1 85324757616a98cd assert.equal(r.via, 'acl');
@@ -730,7 +760,6 @@
 1 9662ce5c30a7581f assert.equal(m.line, 2);
 1 967013340b9acd0c assert.equal(verifyWitness(badSig, { publicKey: keys.get('k1'), requireSignature: true }).code, 'sig-invalid');
 1 967ab5ab1d569aac assert.equal(d.on, true);
-1 968dd987b0576778 assert.equal(stdoutEchoes.length, 5, `干跑 stdout 行数应恒为 5，实际 ${stdoutEchoes.length}`);
 1 96a9c76c6b5260f6 assert.match(formatSemantic(merged), /m-bad=block/);
 1 96dd3f8a86a09e66 assert.equal(ok.json?.note, 'fake');
 1 9712a1134a9e84ca assert.equal(truncateWords('a b', 5), 'a b');
@@ -758,6 +787,7 @@
 1 9a3bb20366a478d4 assert.equal(cand.gate.sha256, gateBytesSha256(cand.dir).sha256);
 1 9a49cb50df0d1711 assert.equal(res.dropped, 4);
 1 9a5578cd87ed59c4 assert.equal(headlessKind('', out, 1), 'llm-rate-limit');
+1 9a8583d37d020c7f assert.match(r.reason, /standard/);
 1 9a92c28dd8e7ffb6 assert.match(md, /共 3 个模型，ok 1 个/);
 1 9ab31cd006c1754f assert.equal(records[1].total, null);
 1 9ae94f2d2d5b91e4 assert.equal(rows.length, 2);
@@ -821,6 +851,7 @@
 1 a69b1cd2c53b8efe assert.equal(pass.ok, true);
 1 a6b96f6fdd06f441 assert.equal(spend.metered, 0.30000000000000004);
 1 a6f2de28331e8798 assert.match(timeout[0].why, /超时/);
+3 a72cb01c582b6918 assert.equal(r.mode, 'auto');
 1 a745b939375945c0 assert.equal(formatFindings({ findings: [] }), '评审通过：没有发现问题。');
 1 a79526c232c68eaa assert.equal(capitalize('abc'), 'Abc');
 1 a79e85b7e242310f assert.equal(readFileSync(path.join(cand.dir, 'notes.md'), 'utf8'), 'v2\n', '未提交改动要进候选树');
@@ -836,6 +867,7 @@
 1 aa779cdd83ddfe05 assert.match(missing.skipped, /超时/);
 1 aa8c2b9b352253f6 assert.equal(c.cause, '基线');
 1 aaa2c29e1fec0e11 assert.ok(SCRIPT.slice(at).includes('exit 1'), '缺 patch 分支没有 exit 1');
+1 aaabcfa42fa5d8dc assert.ok(r.reason.includes(denied[0]));
 1 ab00b6a4ecb9702f assert.match(d.detail, /exit=1/);
 1 ab2711af8e30a76f assert.match(text, /第 1 层（起点）：T1/);
 1 ab677777f17a2c3b assert.match(body.text, /验收命令 exit 1/);
@@ -849,6 +881,7 @@
 1 ad4f036383b46f89 assert.deepEqual(parseFirstError('VERDICT: PASS\n'), { found: false });
 1 ad95bdc7fbf45242 assert.equal(calls.length, 1);
 1 adce8209fc43017b assert.ok(normalize(a).includes('<path>'));
+1 adcfdd8ea0acd000 assert.match(r.reason, /docs/);
 2 add12dbb4401decb assert.equal(codeRun, EXIT_FAIL);
 2 adf8acb56bdf7fbe assert.equal(runCli(['--file', file], io), 0);
 1 adfbee3012d8a0ed assert.equal(t.count, 14);
@@ -906,6 +939,8 @@
 1 b70d9ed0d2a76b1e assert.deepEqual(Object.keys(e), ['at', 'issue', 'attempt', 'acceptance', 'acceptanceVerdict', 'semantic', 'files', 'outcome', 'cny']);
 1 b72bd1f74bdf14fc assert.equal(reverseWords(' a b '), 'b a');
 1 b7388d2755692168 assert.ok(redactPublic('abcdef', { limit: 3 }).startsWith('abc'));
+1 b77098e23256745b assert.deepEqual(s[1].rules, []);
+2 b793ee2d8e6e5bb5 assert.equal(r.decision, 'ask');
 1 b7b256f5d3dad38c assert.match(shortHash('anything'), /^h[0-9a-f]{6}$/);
 1 b7c910369692536f assert.equal(DISPATCH.includes('ENV_RETRIES.delete(n);'), true, '成功后要清环境计数');
 1 b7d41175077c1159 assert.deepEqual(summarize(entries, '2026-10'), { income: 0, expense: 0, balance: 0 });
@@ -928,6 +963,7 @@
 1 ba0091d5449410b6 assert.deepEqual(toastText({ kind: 'failed', issue: 88, why: 'boom' }), { title: '流水线 #88 任务失败', message: 'boom' });
 1 ba342f3fe10539a8 assert.equal(plan.candidates, 0);
 1 ba7e8e2604057020 assert.equal(a, b);
+1 bac89cb2594f164d assert.match(r.reason, /workspace-write/);
 1 bad1a58d4fb84288 assert.match(SCRIPT, /未指定模型路由 patch/u);
 1 bb15690086877b7a assert.throws(() => parseSumArgs([]), TypeError);
 1 bb71957e7af94fb5 assert.ok(text.toLowerCase().includes('docs/failures.jsonl') || text.includes('failures.jsonl'));
@@ -1029,6 +1065,7 @@
 1 ce5e07a4a9754be6 assert.equal(merged.tier, 'paid');
 1 ce646e54c4332aa8 assert.match(out, /＜\/untrusted-issue>/);
 1 cea374a3108d316a assert.equal(hard.code, 3);
+1 cea603438e2ad91c assert.ok(r.errors.some((e) => e.includes('安全红线') && e.includes('规则条目')));
 1 cecbebfb0b31dee7 assert.deepEqual(parseBackoff('1,2.5'), [1 * MIN, 2.5 * MIN]);
 1 cef734f3d2e9b7cc assert.equal(isDue({ ...e, gaveUp: true }, T0 + 60 * MIN), false);
 1 cf0a8fe0e94bc215 assert.equal(r.why, '熔断', '冲突时也要能取到 --why，报错信息才有用');
@@ -1055,6 +1092,7 @@
 1 d2f48b35893019a8 assert.deepEqual(memoryItem('failures', 'y').tags, ['pipeline', 'failures']);
 1 d2fd8c92b9f744f3 assert.match(formatSemantic(merged), /\[付费\]/);
 1 d33333f3889b3646 assert.equal(toFahrenheit(0), 32);
+1 d33499c46e31bf29 assert.ok(!NEVER_OPS.has('read-file'));
 1 d355b8adb2a29457 assert.equal(subtract(2, 5), -3);
 1 d3996b5ca688d037 assert.deepEqual(tasks.map((t) => t.id), ['T1', 'T2', 'T3', 'T4']);
 1 d3e6eccab5c1f8cb assert.deepEqual(plan.picked, ['chat/a']);
@@ -1106,6 +1144,7 @@
 1 dd60e45c277ab612 assert.equal(snap.sha256, origin, '覆盖后应等于 origin 的字节哈希');
 1 dd8d76099b710a01 assert.equal(s.lowPriv, 2, '命令失败但走了低权通道的也算低权执行');
 1 dde3c7243e840c86 assert.equal(body.includes('local=off'), true);
+1 de0b8a82c29679ff assert.deepEqual([...PERMISSION_MODES], ['ask', 'auto', 'never']);
 1 de49255d4edbb185 assert.equal(shortHash('hello'), shortHash('hello'));
 1 de55afb0c96aebad assert.ok(s.includes('✗ 阻断'));
 1 de5933cfc8d3ec28 assert.equal(ok.trend.lastOk, 22);
@@ -1201,6 +1240,7 @@
 3 efc5f68b74086b28 assert.equal(isExemptContext(line), true);
 1 f018c4c86a27bd3f assert.equal(res.status, 200);
 1 f0362a4f6542bbae assert.equal(isWorkingTreeClean(dir), false);
+1 f09bce06a7022340 assert.deepEqual(r.errors, []);
 1 f0c6a0e6aa8c2f69 assert.throws(() => absValue("x"), TypeError);
 1 f0cd300a6407f245 assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), [
 1 f0d5a057ac085cac assert.deepEqual(d.orphanLabels, []);
@@ -1216,6 +1256,7 @@
 1 f30bc43c7cfb62c3 assert.equal(merged.reviewers.length, 2);
 1 f35432dba5cefc42 assert.match(payload.color, /^[0-9a-f]{6}$/);
 1 f36a9eda4132d3cc assert.equal(m.after, ' return n >= 2 || n < 9;');
+1 f3882b4d90df8cfb assert.equal(body.includes('permission_mode='), true, '方案 B：DRY 契约必须含权限档行');
 1 f41624bd044c6707 assert.equal(isPublicWritePath('/repos/a/b/issues/1/labels'), false);
 1 f42af9ac5c8186ad assert.equal(LABEL_META[NEEDS_INFO_LABEL].color, payload.color);
 1 f480f2cb34b26cb4 assert.deepEqual(bad, [], `浮动 tag 或短 SHA：\n${bad.join('\n')}`);
@@ -1244,8 +1285,10 @@
 2 f72726de8ce841a5 assert.equal(readState(d).paused, false);
 1 f74b39d0a2a13a4f assert.equal(existsSync(audit), true);
 1 f76fbb744b119b7c assert.deepEqual(memoryItem('pool', 'z').tags, ['pipeline', 'pool']);
+1 f773a97d10da3e9a assert.ok(ASK_OPS.has('write'));
 1 f78fc983e07cf475 assert.match(summary.verdict, /只报原始比例 66\.7%/);
 1 f79333dd3788daf7 assert.deepEqual(words(''), []);
+1 f7e1d9bb3e4cde85 assert.equal(decide('high-risk', ['git-push', 'write']).mode, 'never');
 2 f8067c98d8fa95e2 assert.equal(s.ok, true);
 1 f84004ba8d945187 assert.deepEqual(r.files, ['scripts/test-baseline.txt', 'src/strings.js']);
 1 f843a67ea1e7bc19 assert.equal(fingerprint('agent 未产生任何改动（exit=0）'), fingerprint('agent 未产生任何改动（exit=1）'));
@@ -1263,6 +1306,7 @@
 1 fa9cd155eb0e3eb9 assert.equal(a.count, 2);
 1 fad6c72e33c48029 assert.equal(up.seen.length, 1);
 1 fb201fb82fec0771 assert.equal(toFahrenheit(100), 212);
+1 fb6db0c240a9f97d assert.ok(existsSync(tpl), `模板应存在：${tpl}`);
 1 fb834215f58b4782 assert.equal(summary.canClaim, false);
 1 fbf9e2d1eec753d8 assert.equal(mutateLine(' if (a >= 1) {').after, ' if (a > 1) {');
 1 fc2143ee4e12c2f4 assert.equal(mutateLine(' foo(bar);').skip, '没有可注入的变异算子');
@@ -1284,3 +1328,4 @@
 1 ff156795cd98c3ce assert.equal(DISPATCH.includes('const ENV_RETRIES = new Map()'), true);
 1 ff3ef47e1ae4ea4d assert.equal(summary.canClaim, true);
 1 ff8cc7f5561f314c assert.equal(isDue(e, T0 + 5 * MIN), true);
+1 ffba0603eac88160 assert.equal(decide(undefined, []).mode, 'ask');

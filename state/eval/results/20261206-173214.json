@@ -1,0 +1,55 @@
+{
+  "run_at": "20261206-173214",
+  "workspace": "D:\\code\\dsh-pipeline-demo",
+  "tasks": {
+    "eval-01.md": {
+      "cmd": "node ci/model-route-lint.mjs",
+      "exit": 0,
+      "output": "model-route-lint: clean（扫描 54 个文件，0 违规）"
+    },
+    "eval-02.md": {
+      "cmd": "node --test ci/dispatch-load.test.mjs",
+      "exit": 0,
+      "output": "✔ dispatcher 模块可以被完整加载 (39.1891ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 197.79"
+    },
+    "eval-03.md": {
+      "cmd": "node --test --test-name-pattern \"block\" ci/semantic-review.test.mjs",
+      "exit": 0,
+      "output": "✔ block 结论带出具体缺什么 (1.4067ms)\n✔ 非 JSON 输出按 block 处理（fail closed） (0.1049ms)\n✔ 缺少 verdict 的 JSON 按 block 处理 (0.0629ms)\n✔ verdict=pass 但带 block finding 时以更严格的为准 (0.0803ms)\n✔ mock 文件可以强制 block，且不调用网络 (1.5481ms)\n✔ 评审团聚合：任一模型 block 就是 block（保守） (0.225ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 74.1355"
+    },
+    "eval-04.md": {
+      "cmd": "test -s scripts/test-baseline.txt && [ \"$(grep -c . scripts/assert-baseline.txt)\" -gt 0 ] && grep -q 'test guard' scripts/verify.sh",
+      "exit": 0,
+      "output": ""
+    },
+    "eval-05.md": {
+      "cmd": "node --test ci/intake-check.test.mjs",
+      "exit": 0,
+      "output": "✔ 拆命令：去空行/注释/缩进，保留 CRLF 兼容 (1.0314ms)\n✔ 永远成功或吞掉失败的命令被识别 (0.2964ms)\n✔ 能真失败的命令放行 (0.1246ms)\n✔ 无人值守：没验收命令 / 豁免标签 / 只 echo，一律拒单 (0.5621ms)\n✔ verdict:strict：不打印 VERDICT 的验收命令拒单（#98 实测坑） (0.2147ms)\nℹ tests 5\nℹ suites 0\nℹ pass 5\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 72.2166"
+    },
+    "eval-06.md": {
+      "cmd": "node state/eval/checks/check-eval.mjs 06",
+      "exit": 1,
+      "output": "VERDICT: FAIL 缺少总结产物 state/eval/out/eval-06-summary.md"
+    },
+    "eval-07.md": {
+      "cmd": "node state/eval/checks/check-eval.mjs 07",
+      "exit": 1,
+      "output": "VERDICT: FAIL 缺少答案产物 state/eval/out/eval-07-answer.md"
+    },
+    "eval-08.md": {
+      "cmd": "node state/eval/checks/check-eval.mjs 08",
+      "exit": 0,
+      "output": "eval-08 报告 2699B，检查项全命中\nVERDICT: PASS"
+    }
+  },
+  "verdict": {
+    "all_pass": false,
+    "consistent_with_prev": true,
+    "regressions": [],
+    "added_vs_prev": [],
+    "removed_vs_prev": [],
+    "changed_vs_prev": [],
+    "has_prev": true
+  }
+}

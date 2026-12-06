@@ -9,9 +9,11 @@
 # 它会:
 #   1. 挂 **显式指定**的模型路由 patch（DSH_HEADLESS_PATCH）；不再默认挂任何路由。
 #      本地大模型档已停用（2026-11-08 用户裁决），未给 patch 就直接 fail-closed（exit 1）。
-#   2. 默认 workspace-write 权限档（不再是 danger-full-access，§13 S2）
+#   2. 权限分档（方案 B，2026-12-06）：DSH_PERMISSION_MODE=ask|auto|never，默认 auto
+#      （旧的单一档 workspace-write 被三档取代；显式传旧值原样透传，不在本入口解释）。
 #   3. DSH_HEADLESS_ALLOW_CREDS=1 时才回退到旧行为：从 ~/.dsh/.credentials.yaml 取 key
 #      （不落盘、不回显），并把默认 patch 换回 $SECRETS_DIR/headless-model.yml
+#      —— 但 never 档与它显式互斥，同开即 exit 1（fail-closed，不读凭据）。
 #
 # 为什么不再有默认本地档: 用户裁决「新方案以后都停用本地大模型」；保留本地默认等于把
 # Lemonade 重新焊回主流程。入口只认显式路由，缺 patch 就把「没有可用模型」暴露成环境
@@ -35,7 +37,10 @@ if [ -d "$BUNDLE/node/bin" ]; then
 fi
 export PNPM_CLI="${PNPM_CLI:-$BUNDLE/pnpm/bin/pnpm.cjs}"
 
-export DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-workspace-write}"
+# 权限分档（方案 B）：三档 ask/auto/never，默认 auto（低风险自动放行）。
+# 旧的单一档 workspace-write 已被三档取代；显式传旧值时代理原样透传（本入口不解释），
+# 只有三个新档参与下面的互斥与 DRY 契约。
+export DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-auto}"
 
 # worktree 的 owner 是 Administrator，低权 agent 跑 git 会报 dubious ownership。修复放在
 # dsh-agent 的用户级 .gitconfig（[safe] directory=*，由提权通道写入），**不要**用 GIT_CONFIG_* env：
@@ -43,6 +48,15 @@ export DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-workspace-write}"
 # 只剩 COUNT/VALUE_0，git 报 `missing config key GIT_CONFIG_KEY_0`，所有 git 命令全红（#128/#132）。
 
 ALLOW_CREDS="${DSH_HEADLESS_ALLOW_CREDS:-0}"
+
+# never 档 × 凭据读取显式互斥（方案 B，fail-closed：沿用本脚本 :84-92 的显式 exit 1 风格）：
+# never = 永不放行（含读凭据），却又要开 CREDS，等于把「永不放行」静默降级成「放行」——
+# 这是安全洞，宁可 exit 1。放在读凭据之前：冲突时连凭据文件都不碰（不读凭据）。
+if [ "$DSH_PERMISSION_MODE" = "never" ] && [ "$ALLOW_CREDS" = "1" ]; then
+  echo "权限互斥：DSH_PERMISSION_MODE=never 与 DSH_HEADLESS_ALLOW_CREDS=1 不能同开（never 档永不放行读凭据）" >&2
+  exit 1
+fi
+
 if [ "$ALLOW_CREDS" = "1" ]; then
   # 旧行为（显式 opt-in）：需要真 key 的路由才走这里。默认 patch 也跟着回到 .secrets 那份。
   PATCH="${DSH_HEADLESS_PATCH:-$SECRETS_DIR/headless-model.yml}"
@@ -67,8 +81,10 @@ else
 fi
 
 if [ "${DSH_HEADLESS_DRY:-}" = "1" ]; then
-  # 那 5 行是给机器读的契约，别往里加字段。
+  # 那 6 行是给机器读的契约，别往里加字段。
+  # permission_mode（方案 B）是权限分档的规范键；mode= 是旧契约保留，值同源。
   echo "mode=$DSH_PERMISSION_MODE"
+  echo "permission_mode=$DSH_PERMISSION_MODE"
   echo "keys=$([ "$ALLOW_CREDS" = "1" ] && echo on || echo off)"
   echo "patch=$PATCH"
   echo "patch_exists=$([ "$PATCH" ] && [ -f "$PATCH" ] && echo yes || echo no)"

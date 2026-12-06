@@ -507,6 +507,7 @@ bash ci/release.sh minor --push    # 0.1.1 -> 0.2.0
 
 小切片用 issue 就够；一个系统（多个模块、跨文件、要并行）先写规格，再拆任务，别让 agent 猜。
 
+0. **第 0 环·定宪法**：复制 `docs/specs/_template/constitution.md` → `docs/specs/<slug>/constitution.md`，五节（项目宪法/不可违反规则/风格约定/安全红线/评审标准）每节至少一条可判定规则。宪法是机器可核对的约束源：`ci/plan.mjs` 建单前过 `ci/constitution-gate.mjs`（缺宪法或缺节拒建），issue 正文自动注入宪法要点。
 1. 复制模板：`docs/specs/_template/{spec,design,tasks}.md` + `contracts/README.md` 到 `docs/specs/<slug>/`。
 2. 填 `tasks.md` 的表格（任务 / 说明 / 依赖 / 验收命令），验收命令必须自己打印 `VERDICT: PASS`。
 3. 预览：`node ci/plan.mjs <slug> --graph`（依赖分层 + mermaid）；`node ci/plan.mjs <slug> --dry`（会建哪些单）。

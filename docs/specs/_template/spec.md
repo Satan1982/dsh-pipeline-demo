@@ -6,6 +6,8 @@
 
 谁在什么场景下需要它？现在怎么解决的、哪里痛？
 
+> 第 0 环：动手前先读 `docs/specs/<slug>/constitution.md`（项目宪法，五节齐全才能建单；模板见 `_template/constitution.md`）。
+
 ## 用户故事
 
 - 作为 <角色>，我想要 <能力>，这样 <价值>。

@@ -16,9 +16,10 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const SCRIPT = readFileSync(path.join(ROOT, 'ci', 'headless-task.sh'), 'utf8');
 const DISPATCH = readFileSync(path.join(ROOT, 'ci', 'dispatch.mjs'), 'utf8');
 
-test('默认权限档是 workspace-write，且没有任何代码路径默认设 danger-full-access', () => {
+test('默认权限档是 auto（方案 B 三档分档），且没有任何代码路径默认设 danger-full-access', () => {
   assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE:-danger-full-access'), false);
-  assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-workspace-write}"'), true);
+  // 方案 B（2026-12-06）：旧的单一档 workspace-write 被 ask/auto/never 三档取代，默认 auto。
+  assert.equal(SCRIPT.includes('DSH_PERMISSION_MODE="${DSH_PERMISSION_MODE:-auto}"'), true);
 });
 
 test('默认不注入真 key：三把 key 的注入都关在 ALLOW_CREDS 分支里', () => {
@@ -56,12 +57,13 @@ test('调度器重投只看云端：本地档开关与探活代码已删除', ()
   assert.equal(DISPATCH.includes('laneVerdict'), false, 'dispatch 仍残留本地槽位判据');
 });
 
-test('干跑输出仍是 5 行契约（探活已删，local=off 为固定值）', () => {
+test('干跑输出是 6 行契约（方案 B 增 permission_mode 行；探活已删，local=off 固定值）', () => {
   const dry = SCRIPT.slice(SCRIPT.indexOf('if [ "${DSH_HEADLESS_DRY:-}" = "1" ]; then'));
   const body = dry.slice(0, dry.indexOf('\nfi\n'));
   const stdoutEchoes = body.split('\n').filter((l) => /^  echo ".*"$/.test(l));
-  assert.equal(stdoutEchoes.length, 5, `干跑 stdout 行数应恒为 5，实际 ${stdoutEchoes.length}`);
+  assert.equal(stdoutEchoes.length, 6, `干跑 stdout 行数应恒为 6（方案 B 起含 permission_mode），实际 ${stdoutEchoes.length}`);
   assert.equal(body.includes('local=off'), true);
+  assert.equal(body.includes('permission_mode='), true, '方案 B：DRY 契约必须含权限档行');
 });
 
 test('入口不经 dsh.cmd 传任务（cmd.exe 会把任务里的 < > 当重定向）', () => {
