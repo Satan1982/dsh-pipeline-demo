@@ -33,6 +33,7 @@ export const MODEL_ROUTES = {
   // 2026-12-06：modelscope 免费档实测余额不足；OpenRouter 的 openrouter/free 别名实测可用。
   // 默认评审模型切到它，modelscope 恢复后改回（DEFAULT_REVIEW_MODEL 一处）。
   'openrouter/free': { endpoint: 'https://openrouter.ai/api/v1/chat/completions', cred: 'OPENROUTER_API_KEY', paid: false },
+  'Qwen/Qwen2.5-7B-Instruct': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: false },
 };
 
 export function routeFor(model) {
@@ -250,9 +251,12 @@ export async function reviewSemantically({
  * 经常一起看不见）。所以默认跑两个不同家族的模型，任一 block 即 block（保守），
  * 至少一个真的跑过且都 pass 才算 pass。
  */
-export const DEFAULT_PANEL = ['deepseek-ai/DeepSeek-V4.1-Flash-1017', 'ZhipuAI/GLM-5.2'];
+// 2026-12-06：modelscope 两模型余额不足；siliconflow 的 Qwen2.5-7B 实测可用，临时进面板。
+export const DEFAULT_PANEL = ['Qwen/Qwen2.5-7B-Instruct', 'openrouter/free'];
 
 export const FREE_STRONG_MODELS = [
+  'Qwen/Qwen2.5-7B-Instruct',
+  'openrouter/free',
   'deepseek-ai/DeepSeek-V4.1-Flash-1017',
   'ZhipuAI/GLM-5.2',
   'Qwen/Qwen3.8-27B',
