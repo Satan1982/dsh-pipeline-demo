@@ -36,6 +36,8 @@ export const MODEL_ROUTES = {
   'Qwen/Qwen2.5-7B-Instruct': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: false },
   // 免费池（13306 场景路由）：评审也走池，自动换人抗 429。
   'pool-auto': { endpoint: 'http://127.0.0.1:13306/v1/chat/completions', cred: 'POOL_TOKEN', paid: false },
+  // 高级池（显式 /v1/advanced：复杂任务才用，池 allowPaid=True 可路由付费强档兜底——评审判断质量正适合）。
+  'pool-advanced': { endpoint: 'http://127.0.0.1:13306/v1/advanced/chat/completions', cred: 'POOL_TOKEN', paid: false },
 };
 
 export function routeFor(model) {
@@ -43,7 +45,7 @@ export function routeFor(model) {
 }
 
 // modelscope 余额不足期间临时切 openrouter/free（免费池别名，实测可用）；恢复后改回 modelscope 模型。
-export const DEFAULT_REVIEW_MODEL = 'openrouter/free';
+export const DEFAULT_REVIEW_MODEL = 'pool-advanced';
 const DEFAULT_ENDPOINT = 'https://api.siliconflow.cn/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 240_000;
 // 凭证文件里那条 ref 的键名，拆开拼是为了不被「看起来像密钥赋值」的扫描规则误伤。
@@ -399,7 +401,7 @@ export const PAID_REVIEW_MODELS = (process.env.DSH_REVIEW_PAID_MODELS || 'deepse
 // 2026-12-06：默认免费评审模型从 siliconflow Xing4.0-29B（已下架）改走免费池
 // pool-auto（13306 场景路由）。此前这条路径免费档必失败→降级付费 deepseek-flash
 // （key 无效 401），评审层整体不可用。
-export const FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'pool-auto';
+export const FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'pool-advanced';
 
 /** 并行跑付费面板；mockPaths 与 models 一一对应（测试用）。 */
 async function runPanel(options = {}) {
