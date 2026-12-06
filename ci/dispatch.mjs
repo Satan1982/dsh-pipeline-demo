@@ -47,6 +47,8 @@ import { redactPublicPayload } from './redact.mjs';
 import { writeAlert } from './event.mjs';
 import { fenceUntrusted, FENCE_DECLARATION } from './prompt-fence.mjs';
 import { formatFirstError, parseFirstError } from './metrics.mjs';
+// 权限分档（方案 B）：lane → ask/auto/never 的纯决策表，dispatch 只消费它的结论。
+import { decide as decidePermission } from './permission-policy.mjs';
 import { HIGH_RISK_LABEL, defaultLaneStatsFile, findRunJs, formatLaneLine, lanePolicy, laneStats, loadLaneStats, parseLane, recordLane, runHighRiskAdapter } from './risk-lane.mjs';
 import { collectDiff, reviewWithPanel, formatSemantic, pickFreeModels, registryStats, FREE_STRONG_MODELS } from './semantic-review.mjs';
 import { classifyConflicts } from './rebase-conflict.mjs';
@@ -194,7 +196,11 @@ function writeStrongPatch(model) {
     '        models:',
     '          - id: pool-auto',
     '            name: pool-auto（场景路由，自动换人）',
-    '            contextWindow: 1048576',
+    // 2026-12-06 口径修正（方案 C 实测）：原声明 1048576（1M）与免费池实际窗口漂移——
+    // 免费档模型实测 256K 口径（usage.jsonl issue 251：Qwen 序列 32K→93K→69K 在 ~93K
+    // 就触发回落，说明真实压力点远低于 1M 声明）。声明虚高会让 compaction 的压力阈值
+    // （thresholdRatio × contextWindow）跟着虚高，请求先撞真实窗口上限再被动回落。
+    '            contextWindow: 262144',
     '            maxTokens: 8192',
     '            input:',
     '              - text',
@@ -208,6 +214,14 @@ function writeStrongPatch(model) {
     '            - QUOTA',
     '            - RATE_LIMIT',
     '            - SERVER',
+    // compactionThreshold：方案 C 实测固化的推荐档（百分比，0-100）。2026-12-06 阈值扫描
+    // （state/research/compaction-threshold-sweep-20261206.md）结论：85% 档 PASS 率与提前
+    // 触发收益最优，70% 档过度频繁、95% 档留给强模型档。落地时换算成 harness 实际读取的
+    // 分数键 thresholdRatio（dsh-compaction-basic，默认 0.8）：thresholdRatio = compactionThreshold / 100。
+    '- id: dsh-compaction-basic',
+    '  name: "@deepseek-ai/dsh-compaction-basic"',
+    '  config:',
+    '    thresholdRatio: 0.85',
     '- id: agent-default-model',
     '  config:',
     '    provider: dsh-pool-auto',
@@ -975,7 +989,7 @@ async function blockTask(issue, why, detail) {
     '**怎么继续**：',
     `- 大部分情况不用管：调度器会按退避（5/10/20/40/60 分钟）探活免费池，恢复后自动把单放回 \`agent:ready\`，最多自动重投 ${MAX_REQUEUE} 次，用完后会打 \`agent:blocked:manual\` 停下等人；`,
     '- 想立刻重试：等免费池好了（`python ~/.dsh/tools/free-models/fm.py stats --json` 看 ok 与额度），手动去掉 `agent:blocked`、重新打 `agent:ready`；',
-    '- 或者这张单可以花付费的钱：额外打 `model:paid` 再打 `agent:ready`，调度器会走 `deepseek-flash`；',
+    '- 或者这张单可以花付费的钱：额外打 `model:paid` 再打 `agent:ready`，调度器会走 TokenPlus 的 `deepseek/deepseek-v4.1-flash-1017`；',
     '- 想彻底关掉自动重投：调度器环境变量 `DSH_BLOCKED_AUTO_REQUEUE=0`；想恢复旧的「自动切付费」行为：`DSH_FREE_POOL_BLOCK=0`（两者独立）。',
   ].filter(Boolean).join(NL);
   await api('POST', `/repos/${REPO}/issues/${n}/comments`, { body }).catch(() => {});
@@ -1116,7 +1130,7 @@ async function recoverBlocked() {
         '**怎么接手**：',
         '- 先看这张单最后一次失败的评论/日志，判断是池子容量问题还是任务本身写不过；',
         '- 修好后去掉 `agent:blocked` 与 `agent:blocked:manual`、重新打 `agent:ready`（重投计数会重置）；',
-        '- 这张单可以花钱的话：加 `model:paid` 走 `deepseek-flash`。',
+        '- 这张单可以花钱的话：加 `model:paid` 走 TokenPlus `deepseek/deepseek-v4.1-flash-1017`。',
       ].join(NL),
     }).catch(() => {});
     log(`[blocked] #${n} ${d.reason}`);
@@ -1307,6 +1321,12 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     // 改门禁脚本默认被评审层阻断，issue 打 allow:gate 才放行（人工在 issue 上表态）
     const allowGate = (issue.labels ?? []).some((l) => l.name === 'allow:gate');
     const runEnv = { PATH: CHILD_PATH };
+    // 权限分档（方案 B）：lane → 权限档。docs/standard → auto，high-risk → ask；
+    // never 只来自显式风险标记（deny 列表），dispatch 按 lane 注入时不产生 never。
+    // 注入点就在派活 spawn 之前：runEnv 会原样透给 ci/headless-task.sh（runHeadless ... env）。
+    const perm = decidePermission(lane.lane);
+    runEnv.DSH_PERMISSION_MODE = perm.mode;
+    log(`${tag} 权限档：${perm.mode}（${perm.reason}）`);
     // 环境噪声（限流 / 进程没起来）时接着上一次的会话跑：省一次冷启动上下文，
     // 也不会在 ~/.dsh/sessions 下再堆一个目录。逻辑失败不复用，让它干净地重新想一遍。
     prevSession = ISSUE_SESSION.get(n);
@@ -1319,7 +1339,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     if (useStrong && !S4_ON) runEnv.DSH_HEADLESS_PATCH = STRONG_PATCH;
     // 付费是最后手段，但有一个例外：并发。modelscope 免费档必须串行（并发 6 只剩 7/37），
     // 已经有任务在跑时这个任务必然重叠，硬用免费档会互相挤、最后一齐超时。
-    // 这种情况下改走 deepseek-flash（并发 2500，空闲 1/4 元每百万 tokens，一单约 ¥0.1）。
+    // 这种情况下改走 TokenPlus 的 deepseek/deepseek-v4.1-flash-1017（付费档，2026-12-06 起替换失效的 deepseek 直连）。
     const forcePaidLabel = (issue.labels ?? []).some((l) => l.name === 'model:paid');
     const overlap = RUNNING_TASKS > 1;
     const quotaPaid = FORCE_PAID.has(n);
@@ -1333,7 +1353,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
       if (taskProxy) {
         runEnv.DSH_HEADLESS_PATCH = taskProxy.patchFile;
         runEnv.DSH_PROXY_TOKEN = taskProxy.token;
-        log(`${tag} 代理路由：${usePaid ? 'deepseek-flash（付费）' : '免费强档'}，真 key 不进 agent`);
+        log(`${tag} 代理路由：${usePaid ? 'deepseek/deepseek-v4.1-flash-1017（付费·TokenPlus）' : '免费强档'}，真 key 不进 agent`);
       } else {
         log(`${tag} ⚠ 低权隔离：代理未起，本次不给 patch，入口按环境失败退出`);
       }
@@ -1341,7 +1361,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     if (usePaid && !S4_ON) {
       runEnv.DSH_HEADLESS_PATCH = PAID_PATCH;
       if (forcePaid) log(`${tag} ⚠ 按 model:paid 使用付费模型（默认是免费池）`);
-      if (quotaPaid) log(`${tag} ⚠ 免费档额度用尽，本单改用 deepseek-flash（付费）`);
+      if (quotaPaid) log(`${tag} ⚠ 免费档额度用尽，本单改用 deepseek/deepseek-v4.1-flash-1017（付费·TokenPlus）`);
       else log(`${tag} ⇄ 有其它任务在跑（免费档不能并发），本单改用 deepseek-flash（付费，约 ¥0.1/单）`);
     }
     // 只有显式升级（model:strong / model:paid 导致的 .secrets 路由）才允许入口注入真实凭据。
