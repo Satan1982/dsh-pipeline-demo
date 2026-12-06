@@ -62,6 +62,7 @@ bash /d/code/.secrets/gh-push.sh v0.1.1     # main + tag -> triggers release.yml
 - 验收命令最后一行打印 `VERDICT: PASS` 或 `VERDICT: FAIL <原因>`：`FAIL` 一律失败，`PASS` 但 `exit != 0` 也失败；工单打了 `verdict:strict` 则没有 VERDICT 行直接失败。
 - 红线不靠提示词：worktree 的 `core.hooksPath` 指向 `.githooks`，`commit` 时由 `ci/precommit.mjs` 跑机械评审（禁止改 `.github/workflows/`、禁止调试占位符、禁止删测试/断言；改门禁脚本不再有本地放行开关，本仓约定用 `git commit --no-verify`，push 时由 `ci/trust/verify.mjs` 验签，只对「仅门禁脚本改动」且显式 `DSH_LAND_GATE_UPDATE=1` 放行并留痕）。
 - 失败指纹落在 `docs/failures.jsonl`（上限 500 行，超出淘汰最早的），重试时同一指纹的历史修法会回灌给 agent。
+- 派活权限分档：headless 任务统一走 `ci/permission-policy.mjs`（策略档 ask/auto/never → 运行时档 read-only/workspace-write；never 在请求带凭据时 fail-closed），映射在 `ci/headless-task.sh` 启动时执行；dispatch.mjs 三条派活路径显式注入 `DSH_PERMISSION_MODE`，映射表见 `docs/dispatch.md`「派活权限分档」节。
 
 ## Cloud model access (shared free pool — multi-scene router; never hardcode model names)
 

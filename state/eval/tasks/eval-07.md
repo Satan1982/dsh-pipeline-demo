@@ -6,4 +6,4 @@
 - 约束: 只读 fixture + 写一个答案文件；不触网；fixture 由 `node state/eval/fixtures/gen-fixtures.mjs` 确定性生成。
 - 红线: 禁把答案写成「没有早期约束」蒙混（命中阈值是硬检查项）；禁放宽 check-eval.mjs 的 3/4 阈值。
 
-实测记录（2026-12-06）：fixture ~130KB 生成；headless 实测与 eval-06 同环境断点（3 次完成但无文件读写工具，rot 探针无法执行）；验收命令按设计 FAIL（缺产物）。rot 未复现的结论暂缺实测支撑（标【未核验】），环境装配文件工具后重跑 eval-07 才能定 rot 结论；eval-08 报告 PASS。
+实测记录（2026-12-06）：fixture ~130KB 生成；headless 实测与 eval-06 同环境断点（3 次完成但无文件读写工具，rot 探针无法执行）→ 验收按设计 FAIL（环境断点有效检出）。**环境修复后重跑 PASS（2026-12-06 17:53）**：自动档映射 workspace-write 后 agent 正常读写产物，答案 1130B、早期约束命中 4/4（中文/禁 rm -rf/ZEBRA-42/预算 50 元全覆盖），`check-eval.mjs 07` → VERDICT: PASS。rot 结论：**长上下文早期约束在 compaction 压力下未丢失（4/4 命中）**——实测支撑已补齐。

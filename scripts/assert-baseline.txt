@@ -394,6 +394,7 @@
 4 4d7bd7cc0acd5a85 assert.equal(isViolation(line), false);
 1 4d8b783e6a269324 assert.deepEqual(listModels({ b: { status: 'stale' } }), [{ id: 'b', status: 'stale' }]);
 1 4dafe07a83c5d664 assert.equal(repeatText('ab', 0), '');
+1 4db1a3cdb61b7e08 assert.equal(DISPATCH.includes("DSH_PERMISSION_MODE: 'auto'"), true, 'CI 修复路径 runHeadless env 应显式含 DSH_PERMISSION_MODE=auto');
 1 4dbb7cc52495ff73 assert.equal(formatLabelList(['a', 'b']), 'a、b');
 1 4dca25c6342c290a assert.deepEqual(s[0].rules, ['规则一', '规则二']);
 1 4dcd8dfa37a602b2 assert.equal(r.cmd, 'status');
@@ -494,6 +495,7 @@
 2 61f5fe40e3ff5526 assert.equal(r.findings.length, 0);
 1 622e7f5bea9624a2 assert.equal(DISPATCH.includes('timedOut = true'), true, '超时要单独标记，不能混进环境失败');
 1 625217da077dd8d8 assert.equal(lockHeld({ alive: false, ageMs: 0, mode: 'serve', staleMs: STALE }), false);
+1 626a9c368eb99658 assert.equal(DISPATCH.includes("rebaseEnv.DSH_PERMISSION_MODE = 'auto'"), true, 'rebase 路径 rebaseEnv 应显式钉 DSH_PERMISSION_MODE=auto');
 1 6275415c818aea9d assert.equal(parseBaseline('\n'), null);
 1 6285c5e853442c56 assert.equal(w1.prev_hash, 'GENESIS');
 1 62931c5b358be4ef assert.deepEqual(res.excludeDiff, [{ type: '+', text: 'secret-*.json' }]);

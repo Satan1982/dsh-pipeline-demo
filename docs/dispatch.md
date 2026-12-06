@@ -295,6 +295,22 @@ powershell -ExecutionPolicy Bypass -File ci\install-autostart.ps1 -Remove
 >
 > 而 B2（HKCU Run）不需要提权，是默认推荐路径。
 
+### 派活权限分档（策略档 → 运行时档）
+
+策略档（`DSH_PERMISSION_MODE`，派活路径显式注入，不依赖默认兜底）→ 运行时档（headless 沙盒实际生效值）：
+
+| 策略档 | 运行时档 | 用途 |
+|---|---|---|
+| `auto` | `workspace-write` | 生产常态：worktree 内可写，不出 worktree |
+| `ask` | `read-only` | 只读审计：只许读，改动一律拒 |
+| `never` | `read-only` | 最高隔离；请求带凭据（`ALLOW_CREDS=1`）时 fail-closed 拒启动 |
+
+- 映射在 `ci/headless-task.sh` 启动时执行（`ci/permission-policy.mjs` 的 `runtimeMode()` 单一判据）；
+- 旧调用方直接给运行时档（read-only/workspace-write）按旧单一档 `auto` 解释，行为不变；
+- 注入点：`dispatch.mjs` 的 runEnv（主派活路径）、CI 修复路径、rebase 路径——三条都显式给档，
+  默认值只是最后防线，改默认不该改变任何路径的行为；
+- never × 凭据互斥：`ALLOW_CREDS=1` 与 `never` 同时出现时 headless-task.sh 拒启动（fail-closed）。
+
 ## 语义评审：两个模型组成的评审团（2026-10-26）
 
 单模型语义评审有一个结构性弱点：它和写代码的 agent 常常是同一家族、同一种盲区，

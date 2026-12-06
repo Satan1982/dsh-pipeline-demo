@@ -7,4 +7,6 @@
 dist/
 docs/failures.jsonl
 ci/drills/pass3-issues-result.json
+state/eval/results/*.json
+state/eval/out/
 node_modules/

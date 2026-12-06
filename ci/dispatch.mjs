@@ -2261,7 +2261,10 @@ ${logText.slice(-8000)}
 
 现在开始。`;
 
-    const r = await runHeadless(wt, prompt, { PATH: CHILD_PATH }, TIMEOUT);
+    // 权限档显式钉 auto（与主路径 runEnv 注入口径一致）：headless-task.sh 对缺失的
+    // DSH_PERMISSION_MODE 兜底 auto，行为虽同但不可审计——「没传」与「显式传 auto」
+    // 在日志/审计里不可区分；CI 修复轮是写操作，必须显式注入（方案 B 尾巴批 T1）。
+    const r = await runHeadless(wt, prompt, { PATH: CHILD_PATH, DSH_PERMISSION_MODE: 'auto' }, TIMEOUT);
     const secs = Math.round((Date.now() - t0) / 1000);
     log(`${tag} headless 结束 exit=${r.code} ${secs}s`);
 
@@ -2369,6 +2372,10 @@ async function resolveConflictsWithAgent(wt, issueN, files) {
   const rebasePatch = (S4_ON || process.env.DSH_REBASE_MODEL === 'weak') ? '' : STRONG_PATCH;
   if (S4_ON) log(`[issue #${issueN}][rebase] 低权隔离：不用 .secrets 强模型，走本地免费档`);
   const rebaseEnv = { PATH: CHILD_PATH };
+  // rebase 是写操作（解冲突、改文件、rebase --continue），auto=workspace-write 是生产
+  // 常态；显式钉档防默认漂移——headless-task.sh 缺省兜底 auto 行为相同，但「没传」不可
+  // 审计（方案 B 尾巴批 T1）。带 ALLOW_CREDS=1 的路径更必须显式钉档。
+  rebaseEnv.DSH_PERMISSION_MODE = 'auto';
   if (rebasePatch) {
     rebaseEnv.DSH_HEADLESS_PATCH = rebasePatch;
     // 解冲突这一步显式用强模型，因此显式 opt-in 允许入口注入该路由需要的 key；

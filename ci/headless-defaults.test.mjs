@@ -26,6 +26,13 @@ test('默认权限档是 auto（方案 B 三档分档），且没有任何代码
   assert.equal(SCRIPT.includes("read-only|workspace-write|danger-full-access)"), true, '旧调用方的运行时档应原样透传');
 });
 
+test('两条辅助派活路径（CI 修复 / rebase）都显式注入 DSH_PERMISSION_MODE，不靠入口默认兜底', () => {
+  // 方案 B 尾巴批 T1（2026-12-06）：headless-task.sh 对缺失的 DSH_PERMISSION_MODE 兜底 auto，
+  // 行为虽同但不可审计——「没传」与「显式传 auto」在日志/审计里不可区分；两条写路径必须显式钉档。
+  assert.equal(DISPATCH.includes("DSH_PERMISSION_MODE: 'auto'"), true, 'CI 修复路径 runHeadless env 应显式含 DSH_PERMISSION_MODE=auto');
+  assert.equal(DISPATCH.includes("rebaseEnv.DSH_PERMISSION_MODE = 'auto'"), true, 'rebase 路径 rebaseEnv 应显式钉 DSH_PERMISSION_MODE=auto');
+});
+
 test('默认不注入真 key：三把 key 的注入都关在 ALLOW_CREDS 分支里', () => {
   assert.equal(SCRIPT.includes('DSH_HEADLESS_ALLOW_CREDS'), true);
   const gateAt = SCRIPT.indexOf('if [ "$ALLOW_CREDS" = "1" ]; then');
