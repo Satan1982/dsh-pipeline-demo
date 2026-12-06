@@ -194,6 +194,12 @@ function writeStrongPatch(model) {
     '        defaultContextWindow: 131072',
     '        defaultMaxTokens: 16384',
     '        models:',
+    '          - id: Qwen/Qwen2.5-14B-Instruct',
+    '            name: Qwen/Qwen2.5-14B-Instruct (free)',
+    '            contextWindow: 131072',
+    '            maxTokens: 16384',
+    '            input:',
+    '              - text',
     '          - id: Qwen/Qwen2.5-7B-Instruct',
     '            name: Qwen/Qwen2.5-7B-Instruct (free)',
     '            contextWindow: 131072',
@@ -231,7 +237,7 @@ function writeStrongPatch(model) {
     '- id: agent-default-model',
     '  config:',
     '    provider: siliconflow',
-    '    model: Qwen/Qwen2.5-7B-Instruct',
+    '    model: Qwen/Qwen2.5-14B-Instruct',
   ].join(NL) + NL;
   if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
   writeFileSync(file, yml);
