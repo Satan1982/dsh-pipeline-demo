@@ -34,6 +34,8 @@ export const MODEL_ROUTES = {
   // 默认评审模型切到它，modelscope 恢复后改回（DEFAULT_REVIEW_MODEL 一处）。
   'openrouter/free': { endpoint: 'https://openrouter.ai/api/v1/chat/completions', cred: 'OPENROUTER_API_KEY', paid: false },
   'Qwen/Qwen2.5-7B-Instruct': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: false },
+  // 免费池（13306 场景路由）：评审也走池，自动换人抗 429。
+  'pool-auto': { endpoint: 'http://127.0.0.1:13306/v1/chat/completions', cred: 'POOL_TOKEN', paid: false },
 };
 
 export function routeFor(model) {
@@ -252,14 +254,15 @@ export async function reviewSemantically({
  * 至少一个真的跑过且都 pass 才算 pass。
  */
 // 2026-12-06：modelscope 两模型余额不足；siliconflow 的 Qwen2.5-7B 实测可用，临时进面板。
-export const DEFAULT_PANEL = ['Qwen/Qwen2.5-7B-Instruct', 'openrouter/free'];
+// 2026-12-06：评审也走免费池（13306 场景路由），不再直连各家平台撞限额。
+export const DEFAULT_PANEL = ['pool-auto'];
 
 export const FREE_STRONG_MODELS = [
+  'pool-auto',
+  'Qwen/Qwen2.5-14B-Instruct',
   'Qwen/Qwen2.5-7B-Instruct',
-  'openrouter/free',
   'deepseek-ai/DeepSeek-V4.1-Flash-1017',
   'ZhipuAI/GLM-5.2',
-  'Qwen/Qwen3.8-27B',
 ];
 
 // stats 里条目可能是「规范名 -> 明细」，也可能带 models 列表；展平成 modelId -> 明细。
