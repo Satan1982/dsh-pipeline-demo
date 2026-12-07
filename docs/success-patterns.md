@@ -41,6 +41,56 @@
 - **免费优先 + 付费切换留痕**：`reviewWithPanel`（`semantic-review.mjs:423-453`）免费档给不出裁决（没凭证/4xx/5xx/超时/没按格式回 JSON）才切付费面板，切换三处留痕：`dispatch.log` 一行、issue 评论、PR body 标注；结果带 `paidUsed` / `escalatedFrom` 字段。
 - **配套**：面板 < 2 家 → `panel-partial` + `needsHuman`，`merge:auto` 自动合并被跳过（标签不能替代评审）。
 
+## ⑤ 模式 3 · 隔离 worktree + 进程内互斥——并行写安全（CODE 侧补条目，2026-12-07）
+
+【已核验】`docs/dispatch.md:139-143`（并发与互斥）＋ `ci/worktree-audit.mjs:10-35`（纯函数巡检）＋ `ci/worktree-audit.test.mjs`（本仓实存单测）＋ `ci/permission-policy.test.mjs:21-24`（表断言样例）
+
+- **场景**：`DSH_CONCURRENCY`（默认 2）下多 issue 并行写同一仓库；两进程同时干同一批 worktree 会表现为「agent 未产生任何改动」的假故障。
+- **做法**：每 issue 独立 worktree `<工作盘>/.worktrees/issue-<N>` + 独立分支 `agent/issue-<N>`；`.git/worktrees` 本身不是并发安全的，`setupWorktree()` 与 worktree 删除都走进程内 `locked()` 互斥（`dispatch.md:142-143`）；启动时对残留工作树巡检（`ci/worktree-audit.mjs` 纯函数 `parseWorktreeDirs`/`auditWorktrees`/`formatAudit`，只报不删——`git worktree remove` 会连未提交改动一起丢，删必须人点头）。
+- **CODE 侧补记（对应 DSH 侧模式 3 更正注记）**：DSH 侧更正为「仓内无 `worktree-audit.test.mjs`」；CODE 仓实存 `ci/worktree-audit.test.mjs` 与 `ci/permission-policy.test.mjs`（213 行）等 `ci/*.test.mjs`——「纯函数 + 单测」口径在 CODE 侧成立，引用单测以本仓实存文件为准。
+- **违反即拒**：绕过 `locked()` 互斥并行建 worktree（元数据竞争）；巡检转自动删除（丢未提交改动）。
+
+## ⑥ 模式 6 · 免费池挂起不烧钱 + 自动恢复——重投上限/恢复判据/开关区分（CODE 侧补条目，2026-12-07）
+
+【已核验】`docs/dispatch.md:536-548`（挂起判定与处置）＋ `docs/dispatch.md:550-567`（自动恢复口径表）＋ `ci/blocked-recovery.test.mjs`（9 个单测，口径见 `dispatch.md:556`）
+
+- **场景**：免费池额度耗尽（`insufficient balance`）或连续 2 次 0 token；无人值守时池子半夜恢复了，单子还躺在 `agent:blocked` 里。
+- **做法**：默认**不切付费**：判定走纯函数 `ci/pool-block.mjs` `freePoolDecision()`（文本命中 QUOTA/insufficient balance/余额不足/无可用模型，或 `zeroTries >= 2`，`dispatch.md:542`）→ 摘 ready/working、打 `agent:blocked`、留痕三处（dispatch.log 一行 + 指纹入 `docs/failures.jsonl` + `.logs/blocked-state.json`，`dispatch.md:546`）。自动恢复层：判据 = `fm.py stats` 里**至少一个 `ok` 模型**（`stale`/`degraded`/`unknown`/`down` 都不算，宁可多等一轮不白跑，`dispatch.md:558`）；退避 5/10/20/40/60 分钟后每小时；一轮多张单只跑一次探活（`DSH_BLOCKED_PROBE_TTL_MS` 默认 60 秒，`dispatch.md:559`）；重投上限 `DSH_BLOCKED_MAX_REQUEUE` 默认 3 次，用完打 `agent:blocked:manual` + 评论「怎么接手」停手（`dispatch.md:561`）；`requeues` 计数跨次继承，防「池子抖→重投→立刻又挂」死循环（`dispatch.md:562`）。
+- **开关区分（三个开关各管各的，不可混用）**：`DSH_FREE_POOL_BLOCK=0` = 退回自动切付费（会花钱，慎重）；`DSH_BLOCKED_AUTO_REQUEUE=0` = 回到只挂起等人工；`DSH_BLOCKED_MAX_REQUEUE` = 自动重投次数上限。
+- **判据与动作分开**：纯函数 + 单测在 `ci/blocked-recovery.test.mjs`（9 个），网络动作只在 `dispatch.mjs` 的 `recoverBlocked()`（`dispatch.md:556`）。
+
+## ⑦ 模式 7 · 型号快照/缓存口径——取真值看常量与覆盖，不照抄型号（CODE 侧补条目，2026-12-07）
+
+【已核验】`ci/semantic-review.mjs:292-300`（缓存 TTL）＋ `ci/semantic-review.mjs:322-330`（面板覆盖）＋ `ci/semantic-review.mjs:402-405`（免费档覆盖）＋ `ci/semantic-review.mjs:435`（调用点）
+
+- **场景**：免费池状态会变（模型下架、额度用尽）；常驻进程若拿启动那一刻的快照发请求，选中的模型早已不可用。
+- **做法**：① 免费池 health 快照缓存必须带 TTL——`STATS_TTL_MS` 默认 10 分钟，`statsExpired()` 纯函数可测（`semantic-review.mjs:292-296`；2026-10-27 实测常驻进程跑了一整天、缓存还是启动那一刻的）；② 型号一律「常量 + 环境变量覆盖」：`FREE_REVIEW_MODEL = process.env.DSH_REVIEW_FREE_MODEL || 'pool-advanced'`（2026-12-06 从已下架 Xing4.0-29B 改走免费池 pool-auto，`semantic-review.mjs:402-405`）；付费面板成员 `DSH_REVIEW_MODELS` 覆盖（`semantic-review.mjs:322-327`）；不写死模型名，按免费池当前健康快照选强模型。
+- **教训（对应 DSH 侧模式 7 更正注记）**：文档与模式库里写的型号是**快照**——取真值看常量与覆盖（`DSH_REVIEW_FREE_MODEL` / `DSH_REVIEW_MODELS`），不要照抄；缓存不刷新 = 拿着过期型号发请求。
+
+## ⑧ 单测同 PR 模式（判据改动必带测试）
+
+【已核验】`ci/permission-policy.test.mjs`（26 例：decide/decideOp/RUNTIME_MODES 1:1 表断言/modeFromEnv 非法值抛错）、`ci/constitution-gate.test.mjs`（6 例：五节齐全/缺文件/缺节/空节/parseSections/模板与门同源）、`ci/model-route-lint.test.mjs`（11 例 26 断言：六条豁免矩阵）
+
+- **仓库规则**：改判据必须同 PR 修测试（`ci/headless-defaults.test.mjs` 旧契约更新时带原因注释即此口径）。
+- **表断言钉死值**：RUNTIME_MODES 三档 1:1（auto→workspace-write / ask→read-only / never→read-only）逐键逐值 deepEqual——只查键集会放过「键对值错」的漂移（2026-12-07 补上值断言）。
+- **fail-closed 单测**：非法档（workspace-write/danger-full-access/read-only/bogus/auto;never）全部抛错且报错含原值，不静默回退。
+
+## ⑨ 重投上限与恢复判据模式（执行期失败，与 ⑥ 的挂起语义分开）
+
+【已核验】`docs/dispatch.md:116-125`（失败重试节：上限 3 次 `DSH_MAX_ATTEMPTS`、错误栈回灌、摘标签）
+
+- **上限硬编码在调度器**：执行期失败自动重试 ≤3 次，每次把完整失败原因回灌 prompt 的「上次失败原因」段要求针对性修复；3 次都失败 → 摘 `agent:ready`、打 `agent:failed`——重投不是无限循环，是有预算的循环。
+- **恢复判据 = 显式开关**：`DSH_DEBUG_FAIL_ATTEMPTS=3` 强制前 3 次失败做实测（2026-10-24 实测记录在节内）；恢复靠重新打回标签，不靠隐式状态。
+- **needs-info 异步问答**（`docs/dispatch.md:85-115`）：拒单后不丢任务，问答补齐再回队——「缺信息」与「失败」是两种重投语义，判据分开。
+
+## ⑩ 型号快照与计量口径模式（与 ⑦ 的缓存 TTL 互补）
+
+【已核验】`ci/semantic-review.mjs:23`（MODEL_ROUTES 表）、`ci/semantic-review.mjs:45`（DEFAULT_ENDPOINT 兜底）、usage.jsonl 实测口径（issue 251 序列 32,812→93,514→69,665）
+
+- **路由表显式声明**：MODEL_ROUTES 每型号带 endpoint+cred+paid 三元组，未命中表回落 DEFAULT_ENDPOINT（paid:true 兜底）——评审面板的型号选择在代码里可审计，不藏在环境变量。
+- **计量口径 = usage.jsonl 的 inputTokens**：回落事件（93K→69K）即 compaction 迹象；口径修正（1M→256K，2026-12-06）后阈值扫描三档（70/85/95%）才有意义——声明口径与实际窗口不一致时，所有基于声明的阈值计算都是错的。
+- **快照留痕**：每次模型切换 commit（d008045/58f726d/66a1ce4 等）同步进本库 ① 节，故障现象→根因→修复动作→commit hash 四要素，模式库与 git log 可对齐核对。
+
 ## 引用核对
 
 - `ci/dispatch.mjs:440-444` = notifyEvent 内 writeAlert 调用（注释 440-442 + try 443 + 调用 444）【已核验】
@@ -49,3 +99,14 @@
 - `ci/semantic-review.mjs:420-451` = reviewWithPanel 付费切换 + paidUsed/escalatedFrom【已核验】
 - `ci/event.mjs:44-50` = writeAlert 原子写【已核验】
 - 11 个 commit hash 全部【已核验】`git log` 实见（633f32e/deea8f0/d08258f/6792227/c89ca45/98e8832/246cc14/8a9cb2a/d008045/58f726d/66a1ce4）
+- `docs/dispatch.md:139-143` = DSH_CONCURRENCY 默认 2 + 独立 worktree/分支 + `locked()` 互斥【已核验】
+- `ci/worktree-audit.mjs:10-35` = parseWorktreeDirs/auditWorktrees/formatAudit 纯函数（只报不删）【已核验】
+- `ci/worktree-audit.test.mjs` = 本仓实存单测（ci/ 目录 glob 列出）【已核验】
+- `ci/permission-policy.test.mjs:21-24` = PERMISSION_MODES 三档表断言【已核验】
+- `docs/dispatch.md:536-548` = 免费池挂起判定（freePoolDecision）/处置/人工放行/`DSH_FREE_POOL_BLOCK=0`【已核验】
+- `docs/dispatch.md:550-567` = 自动恢复口径表（判据=fm.py stats 至少一个 ok/退避/探活缓存 60s/`DSH_BLOCKED_MAX_REQUEUE`=3/`DSH_BLOCKED_AUTO_REQUEUE=0`/计数跨次继承）【已核验】
+- `ci/semantic-review.mjs:292-300` = STATS_TTL_MS 默认 10 分钟 + statsExpired 纯函数【已核验】
+- `ci/semantic-review.mjs:322-330` = panelModels：`DSH_REVIEW_MODELS` 覆盖 + 按健康快照选免费强模型【已核验】
+- `ci/semantic-review.mjs:402-405` = FREE_REVIEW_MODEL：`DSH_REVIEW_FREE_MODEL` 覆盖，默认 pool-advanced【已核验】
+- `ci/semantic-review.mjs:435` = freeModel 调用点（`options.freeModel ?? FREE_REVIEW_MODEL`）【已核验】
+- `ci/permission-policy.test.mjs` 26 例 = decide/decideOp/RUNTIME_MODES 1:1/modeFromEnv【已核验】（⑧ 模式证据）

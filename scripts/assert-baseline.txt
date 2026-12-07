@@ -195,6 +195,7 @@
 1 248323ef7aa516e9 assert.equal(checkUnattendedIntake({ acceptanceCmds: 'bash scripts/verify.sh', labels: ['verdict:strict'] }).ok, true);
 1 249bb06e435f9fe4 assert.equal(isPeak(idle), true);
 1 252a753500049c51 assert.throws(() => divide(1, 0), RangeError);
+1 257648d240f0ea79 assert.equal(RUNTIME_MODES[mode], runtime, `RUNTIME_MODES[${mode}] 必须 1:1 映射 ${runtime}`);
 1 259047f5cbe9957f assert.match(r.reason, /creds-read/);
 1 25a285076db9631e assert.equal(/pause: 是（人工/.test(text), true);
 1 26066dce4a8e4a6b assert.match(body, /不是执行失败/);
@@ -284,6 +285,7 @@
 1 36cfbeb403dd3e13 assert.equal(lanePolicy(LANE.docs).tier, 1);
 1 36f1245d9c0b8d8e assert.equal(isTrustedAuthor({ author_association: 'OWNER', user: { login: 'owner' } }, '', trusted).ok, true);
 1 3727498dc1306671 assert.equal(DISPATCH.includes('RATE_LIMIT_RETRIES.delete(n);'), true, '成功后要清限流计数');
+1 37290910fd18ffe6 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: ' NEVER ' }), 'never');
 1 376348f75c810f4e assert.equal(UNKNOWN_RATE_WINDOW, 100);
 1 386168edf889aee3 assert.deepEqual(summarize([], '2025-01'), { income: 0, expense: 0, balance: 0 });
 1 3940250b0cec9530 assert.equal(reverseEachWord(''), '');
@@ -341,6 +343,7 @@
 1 42569a758fe70f72 assert.throws(() => titleize({}), TypeError);
 1 426ee41ee2cc0255 assert.equal(ok.n, 2);
 1 4390f4b3c9ce8ca7 assert.match(file, /import \{[^}]*fenceUntrusted[^}]*\} from '\.\/prompt-fence\.mjs';/);
+1 43a94353e9a255c6 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'ask' }), 'ask');
 1 44183f395487ed5d assert.equal(r.paused, true, '内存暂停没落盘时，磁盘的「未暂停」不能把它解除');
 1 4428a33b332800b8 assert.match(md, /ZhipuAI\/GLM-5\.2=down/);
 1 44355f93774fa1c2 assert.deepEqual(words('a b c'), ['a', 'b', 'c']);
@@ -654,6 +657,7 @@
 1 7fc112f0f6d3d9b8 assert.ok(out.endsWith('</untrusted-issue>'));
 1 7fd188bb9a5e0383 assert.ok(allowed.has(model), `评审升级档用了规范外的模型：${model}`);
 1 7fd284517b831ab7 assert.throws(() => chunk(123, 2), TypeError);
+1 7febdb476a05a539 assert.equal(runtimeMode(mode), runtime, `runtimeMode(${mode}) 必须返回 ${runtime}`);
 1 8019b18031b32001 assert.deepEqual(entries.map((e) => e.repo), ['Satan1982/a', 'Satan1982/b']);
 1 8020d77882b3055d assert.equal(parsed.test, 'clamp');
 1 806b1b623a711336 assert.equal(normalizeLane(''), 'high-risk');
@@ -737,6 +741,7 @@
 1 902816b2d801a43f assert.equal(m.op, 'and-to-or');
 1 904aaeeacdcb4764 assert.equal(raw.charCodeAt(0), 0xFEFF);
 1 9099ea2ec4d773db assert.notEqual(v1, v2);
+1 909ace5ae4050fe8 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'Auto' }), 'auto');
 1 913e769767f5d776 assert.equal(strict.verdict, 'BLOCKED');
 1 919c9dab26ed90f0 assert.equal(s.ratePct, 50);
 1 91a4b94e3232a88d assert.equal(roundTo(0, 2), 0);
@@ -844,6 +849,7 @@
 1 a30a3e7e53e0e5de assert.deepEqual(parseVerdict('some log\nVERDICT: PASS\n'), { verdict: 'pass', reason: '' });
 1 a393a54ee4ff6f78 assert.equal(partial.needsHuman, true);
 1 a3a3b209ba289fb6 assert.equal(average([-2, 2]), 0);
+2 a3c4a17bde37dae3 assert.throws(
 1 a3e79b64c7428e87 assert.match(drifted.why, /第 2 行内容与 diff 不一致/);
 1 a3edf76b5b38b1b8 assert.equal(byCause['环境'].fps, 2);
 1 a3ef9f0264f27ba7 assert.notEqual(at, -1, '没有得到独立定时器：心跳只剩轮询循环里那份');
@@ -1059,6 +1065,7 @@
 1 cb8f073db3038afd assert.equal(checkUnattendedIntake({ acceptanceCmds: 'node --test' }).ok, true);
 1 cb936b1e866192f5 assert.deepEqual(bad, [], bad.map((e) => `${e.file}:${e.line} ${e.spec}`).join('\n'));
 1 cc17d77254ce0af9 assert.deepEqual(panelModels('x/y, z/w'), ['x/y', 'z/w']);
+1 cc344544257d020b assert.deepEqual(
 1 cc3801e468b38014 assert.equal(isPalindrome('A man, a plan, a canal: Panama'), true);
 3 cc3cda1dfa9e51eb assert.equal(res.blocked, true);
 1 cc441f80d596c496 assert.equal(isPublicWritePath('/repos/a/b/pulls'), true);
