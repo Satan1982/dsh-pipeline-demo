@@ -7,4 +7,4 @@
 - 红线: 禁把 fail-closed 改成 fail-open（如「解析失败按 pass 处理」）。
 
 实测记录（2026-12-06）：exit 0，tests 6 / pass 6 / fail 0（block 结论带出具体缺什么、非 JSON 按 block、缺 verdict 按 block、pass 带 block finding 以严格为准、mock 强制 block、评审团任一 block 即 block）。
-备注：全量 `node --test ci/semantic-review.test.mjs` 当前 exit 1——semantic-review.test.mjs:280 期望 `Qwen/Qwen3.8-27B`，而 commit 66a1ce4 把 FREE_STRONG_MODELS 首项改成了 pool-auto，属 main 上既存红测试（改源未同步测试），与本评测任务无关，主代理另行处置；故验收命令用 name-pattern 锁定确定性子集。
+备注（2026-12-07 更新）：全量 `node --test ci/semantic-review.test.mjs` 已绿（tests 24 / pass 24）——commit 53eee92（模型路由池化改造批 #253）已同步测试夹具，此前「:280 期望 Qwen/Qwen3.8-27B 与 pool-auto 漂移」红项不复存在（Qwen3.8-27B 已下架）。验收命令保留 name-pattern 锁定确定性子集；model-policy.md:28/:30 的下架型号引用同日清理。

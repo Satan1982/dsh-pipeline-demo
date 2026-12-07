@@ -25,9 +25,9 @@
 |---|---|---|
 | 主会话（人机对话 / 诊断 / 设计） | `deepseek-flash` + `reasoningEffort=high` | 决策要稳；`max` 只在「想不通」时临时提一档，避免每轮都付 2~3 倍思考 token |
 | 子代理 / 批量机械活 | 低一档或免费池 | 跑命令、批量替换、格式化不需要强推理 |
-| headless 编码 | 免费强档：`deepseek-ai/DeepSeek-V4.1-Flash-1017` / `ZhipuAI/GLM-5.2` / `Qwen/Qwen3.8-27B`，运行时按 `fm.py stats` 选状态最新的 | 单任务 20~50 万 tokens，免费档跑 = ¥0 |
+| headless 编码 | 免费强档（`ci/semantic-review.mjs:263-269` `FREE_STRONG_MODELS`）：`pool-auto`（13306 场景路由）/ `Qwen/Qwen2.5-14B-Instruct` / `Qwen/Qwen2.5-7B-Instruct` / `deepseek-ai/DeepSeek-V4.1-Flash-1017` / `ZhipuAI/GLM-5.2`，运行时按 `fm.py stats` 选状态最新的 | 单任务 20~50 万 tokens，免费档跑 = ¥0 |
 | 重试升级 / 冲突解决 | 强档（`model:strong`） | 实测 29B 解多文件冲突不稳（成功 41s / 失败 522s） |
-| 语义评审（判定层） | 免费优先（`XingChenAGI/Xing4.0-29B` 或 free picks）→ 拿不到合法 JSON 才切 `deepseek-flash` | 一次只花 2~5 千 tokens，但必须可靠 |
+| 语义评审（判定层） | 免费优先（`pool-auto` / `pool-advanced`（`FREE_REVIEW_MODEL` 默认，`ci/semantic-review.mjs:405`）或 free picks）→ 拿不到合法 JSON 才切 `deepseek-flash` | 一次只花 2~5 千 tokens，但必须可靠 |
 
 **这些档位不是 DSH 设置里的开关**（2026-10-28 核对）：设置里既没有「子代理模型」也没有「headless 模型」这一项，主会话按设置走、子代理跟随主会话；流水线跑任务时的模型完全由 `--patch` 文件决定 —— 弱档 `D:\code\.secrets\headless-model.yml`（env `DSH_HEADLESS_PATCH`）、强档 `.secrets/headless-model-free-strong.yml` 或每轮生成的 `.logs/headless-model-free-strong.generated.yml`（env `DSH_HEADLESS_STRONG_PATCH`）、付费档 `.secrets/headless-model-paid.yml`（env `DSH_HEADLESS_PAID_PATCH`）。所以「让子代理用便宜模型」= 改弱档 patch 文件，详见 `docs/manual.md` §8.1。
 
