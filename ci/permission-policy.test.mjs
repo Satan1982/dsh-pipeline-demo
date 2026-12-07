@@ -1,5 +1,6 @@
 // ci/permission-policy.test.mjs —— 权限分档（ask/auto/never）单测（方案 B）。
-// 覆盖：三档各 2 例 + never×凭据互斥 + 未知操作 fail-closed（与方案 B.3 的验收口径一致）。
+// 覆盖：三档各 2 例 + never×凭据互斥 + 未知操作 fail-closed + RUNTIME_MODES 三档 1:1
+// 表断言 + runtimeMode/modeFromEnv 非法值抛错路径（方案 B 与 P1-2 的验收口径一致）。
 // 放在 ci/ 顶层：verify.sh 的测试清单只 glob `ci/*.test.mjs`。
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -163,4 +164,50 @@ test('RUNTIME_MODES 与三档一一对应（映射表无遗漏档位）', () => 
   for (const m of PERMISSION_MODES) {
     assert.equal(typeof RUNTIME_MODES[m], 'string');
   }
+});
+
+// ---- RUNTIME_MODES 三档 1:1 表断言（P1-2，permission-policy.mjs:115）----
+
+test('RUNTIME_MODES 三档 1:1 表断言：auto→workspace-write / ask→read-only / never→read-only', () => {
+  // 表断言口径：与源码 RUNTIME_MODES（permission-policy.mjs:115）逐键逐值钉死——
+  // 改映射必须同批改本测试，不许只改一边（表与断言 1:1 是防漂移机械检查）。
+  const expected = { auto: 'workspace-write', ask: 'read-only', never: 'read-only' };
+  assert.deepEqual(
+    Object.keys(RUNTIME_MODES).sort(),
+    Object.keys(expected).sort(),
+    'RUNTIME_MODES 键集必须与内部三档完全一致（无遗漏、无多余）',
+  );
+  for (const [mode, runtime] of Object.entries(expected)) {
+    assert.equal(RUNTIME_MODES[mode], runtime, `RUNTIME_MODES[${mode}] 必须 1:1 映射 ${runtime}`);
+    assert.equal(runtimeMode(mode), runtime, `runtimeMode(${mode}) 必须返回 ${runtime}`);
+  }
+});
+
+test('RUNTIME_MODES 断言反向钉死：运行时执行层值不得被当内部档（read-only/workspace-write/danger-full-access）', () => {
+  // 执行层值（sandbox-policy 合法值）混入内部档即映射表被污染，runtimeMode 必须拒。
+  for (const runtime of ['read-only', 'workspace-write', 'danger-full-access']) {
+    assert.throws(
+      () => runtimeMode(runtime),
+      /非法内部档/,
+      `runtimeMode(${runtime})：执行层值不是内部档，必须抛错`,
+    );
+  }
+});
+
+// ---- modeFromEnv 非法值抛错路径表（P1-2，permission-policy.mjs:127-134）----
+
+test('modeFromEnv：非法值抛错路径表（执行层值/未知档/数字串均 fail-closed 抛错，不静默回退）', () => {
+  for (const bad of ['workspace-write', 'danger-full-access', 'read-only', 'bogus', '123', 'auto;never']) {
+    assert.throws(
+      () => modeFromEnv({ DSH_PERMISSION_MODE: bad }),
+      (err) => err.message.includes(`DSH_PERMISSION_MODE 非法：${bad}`),
+      `DSH_PERMISSION_MODE=${bad} 必须抛错且报出原值`,
+    );
+  }
+});
+
+test('modeFromEnv：合法值大小写/空白归一后仍可判（NEVER→never、auto→auto），只有真非法才抛', () => {
+  assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: ' NEVER ' }), 'never');
+  assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'Auto' }), 'auto');
+  assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'ask' }), 'ask');
 });
