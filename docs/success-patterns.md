@@ -75,6 +75,21 @@
 - **表断言钉死值**：RUNTIME_MODES 三档 1:1（auto→workspace-write / ask→read-only / never→read-only）逐键逐值 deepEqual——只查键集会放过「键对值错」的漂移（2026-12-07 补上值断言）。
 - **fail-closed 单测**：非法档（workspace-write/danger-full-access/read-only/bogus/auto;never）全部抛错且报错含原值，不静默回退。
 
+## 模式 8 · merge:auto 不自动合并——评审降级/缺失即跳过 + v3 已默认关闭（CODE 侧补条目，2026-12-09）
+
+【已核验】`ci/merge-policy.mjs:11-64`（六门判据纯函数 + `AUTO_MERGE_ENABLED`）＋ `ci/dispatch.mjs:2667-2729`（merge:auto 出口调用点）＋ `ci/dispatch.mjs:1873-1874`（needs-human 机器标记）＋ `ci/semantic-review.mjs:388-389`（panel-partial/needsHuman 产生点）＋ `ci/merge-policy.test.mjs`（8 例单测，`node --test` exit 0）
+
+- **场景**：低风险工单不想人工盯合并；高价值动作（打 tag/发版）永远人工。CI 绿且 `mergeable_state=clean` 时调度器本可自己 squash 合并、关单——这是唯一一条「无人值守跑到底」的路径（`dispatch.mjs:2667-2668` 注释），但前置有一串门，任何一门不过就停手等人。
+- **做法（判据逐门转写自 `decideAutoMerge()`，`ci/merge-policy.mjs:36-64`；源码注释自述「四条件 + 仓库白名单」，:35）**：
+  1. **总开关（第一门）**：`enabled` 缺省 = `AUTO_MERGE_ENABLED = false`（`merge-policy.mjs:16-18`）——v3 P0（`docs/89 §二.1`）**默认关闭 merge:auto**，合并出口改为 `merge:verified` 标签 + 人点合并；旧判据只在测试里显式 `enabled:true` 才可达（`merge-policy.test.mjs:24-34` 断言默认态 code=`auto-merge-disabled`）。默认态下任何仓库/标签/CI 绿都不放行。
+  2. **仓库白名单（第二门）**：`repo` 必须在白名单内（`merge-policy.mjs:48-50`）；白名单只从环境变量 `DSH_AUTO_MERGE_REPOS` 来（`ENV_KEY`，`merge-policy.mjs:11`；调度器启动时解析进 `AUTO_MERGE_ALLOWLIST`，`dispatch.mjs:71,84`），逗号分隔、大小写不敏感（`parseAllowlist` `merge-policy.mjs:21-28`）；缺省 = 试点仓 `Satan1982/dsh-pipeline-demo`（`PILOT_REPO` :14，node 实测 `parseAllowlist(undefined)`=`["satan1982/dsh-pipeline-demo"]`），显式空串 = 全禁（fail-closed，实测 `parseAllowlist("")`=`[]`）。**不从仓库内文件读**——agent 能在 worktree 里写文件，读仓库内配置等于让它自己发权限（`dispatch.mjs:2674` 注释）。
+  3. **`merge:auto` 标签（第三门）**：issue labels 必须含 `merge:auto`（`merge-policy.mjs:51-53`）——人主动打的**逐单授权**，不是全局开关（`docs/dispatch.md:465`）。
+  4. **评审未降级（第四门）**：PR body 不得含 `<!-- semantic:needs-human -->`（`merge-policy.mjs:54-56`）。评审降级（面板跑到但不够 `minValid` 家 → `panel-partial` + `needsHuman`，产生点 `semantic-review.mjs:389`）或整层缺失（`verdict:'missing'`，`semantic-review.mjs:367-378`）时，**即使打了 `merge:auto` 也不自动合并**；机器标记由 PR body 注入（`dispatch.mjs:1873-1874`），不依赖人记得看正文（④ 节 `:42` 半句即此条的浓缩版）。
+  5. **CI 绿（第五门）**：`ciConclusion === 'success'`（`merge-policy.mjs:57-59`）。
+  6. **可合并（第六门）**：`mergeState === 'clean'`（`merge-policy.mjs:60-62`）；`behind` 时 ruleset 要求分支最新，先补一次 rebase（`dispatch.mjs:2697-2703`）。
+  - 六门全过 → squash 合并 + 关单：PUT merge（squash）→ Gitee 镜像（失败只记日志）→ 评论 → 删分支 → 关 issue（`dispatch.mjs:2707-2728`）。任一门不过按 code 分流：`repo-not-allowed`/`no-label` 停手等人（`dispatch.mjs:2684-2691`）；`review-degraded` 停手并发 `review-degraded` 事件留痕（`dispatch.mjs:2692-2696`，事件表 `docs/dispatch.md:592`）；其余按 `decision.why` 记日志本轮不合并（`dispatch.mjs:2704-2705`）。
+- **风险**：① 把 merge:auto 写成「默认开启」即引入错误判据——v3 P0 已默认关闭（`AUTO_MERGE_ENABLED=false`，node 实测确认）；② 照抄 DSH 侧更正注记旧行号（`dispatch.md:322-323`、`ci/dispatch.mjs:2119-2122`）会引用漂移——本条目行号全部以现仓直读为准；③ 标签不能替代评审：评审降级时 merge:auto 照样被跳过（`docs/dispatch.md:337-339`「标签不能替代评审，自动合并更不能」）。
+
 ## ⑨ 重投上限与恢复判据模式（执行期失败，与 ⑥ 的挂起语义分开）
 
 【已核验】`docs/dispatch.md:116-125`（失败重试节：上限 3 次 `DSH_MAX_ATTEMPTS`、错误栈回灌、摘标签）
@@ -110,3 +125,12 @@
 - `ci/semantic-review.mjs:402-405` = FREE_REVIEW_MODEL：`DSH_REVIEW_FREE_MODEL` 覆盖，默认 pool-advanced【已核验】
 - `ci/semantic-review.mjs:435` = freeModel 调用点（`options.freeModel ?? FREE_REVIEW_MODEL`）【已核验】
 - `ci/permission-policy.test.mjs` 26 例 = decide/decideOp/RUNTIME_MODES 1:1/modeFromEnv【已核验】（⑧ 模式证据）
+- `ci/merge-policy.mjs:11-64` = ENV_KEY/PILOT_REPO/parseAllowlist/autoMergeAllowed/decideAutoMerge 六门【已核验】
+- `ci/merge-policy.mjs:16-18` = v3 P0 注释 + `AUTO_MERGE_ENABLED = false`【已核验】（node 实测 import 值 false）
+- `ci/dispatch.mjs:71,84` = merge-policy 导入 + AUTO_MERGE_ALLOWLIST 启动解析【已核验】
+- `ci/dispatch.mjs:1873-1874` = PR body `<!-- semantic:needs-human -->` 注入（needsHuman || verdict==='missing'）【已核验】
+- `ci/dispatch.mjs:2667-2729` = CI 绿出口：decideAutoMerge 调用 + 失败分流 + squash 合并/镜像/评论/删分支/关单【已核验】
+- `ci/dispatch.mjs:2692-2696` = review-degraded 停手 + notifyEvent 留痕【已核验】
+- `ci/semantic-review.mjs:388-389` = panel-partial/needsHuman 产生点（ran.length < minValid）【已核验】
+- `ci/merge-policy.test.mjs` = 8 例单测（默认关闭/白名单/空串全禁/缺标签/降级/CI/behind/全过 ok），`node --test` exit 0【已核验】
+- `docs/dispatch.md:337-339` = 面板 partial → needs-human 标记 → 跳过 merge:auto + review-degraded 事件【已核验】
