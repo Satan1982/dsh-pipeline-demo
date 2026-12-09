@@ -31,15 +31,15 @@ printf '%s' "在 src/index.js 加 subtract 并补测试，然后跑 verify.sh" |
 `headless` profile 默认 provider 是 `deepseek-official`，需要 `DEEPSEEK_API_KEY`，本机没有。
 包装脚本做三件事（**2026-11-06 起默认档已改为「无凭据 + 本地模型」**）：
 
-1. 默认**不注入任何真实 key**：挂仓内 `ci/headless-local.yml`，路由到 `127.0.0.1:13305` 的 Lemonade（默认档 `Qwen3.5-9B`：本机 20GB 卡放不下 30B 与 Hindsight 的 9B 共存，30B 会被反复顶掉，见 `ci/local-lane.mjs` 头注释）。`LEMONADE_API_KEY` 只是 OpenAI 兼容层要求的占位符，不是秘密。
+1. 默认**不注入任何真实 key**；2026-11-08 起**不挂任何默认路由**（v3 移除本地 Lemonade 档，缺 patch fail-closed exit 1）。13305 上的 strata Qwen4 服务仍在，仅在显式 `DSH_HEADLESS_PATCH` 指向它时可用。
 2. 默认 `DSH_PERMISSION_MODE=workspace-write`（原来是 `danger-full-access`）：越界写被沙箱拒绝，fail-closed 而不是「什么都让它写」。
 3. 只有 `DSH_HEADLESS_ALLOW_CREDS=1` 时才回退旧行为：从 `~/.dsh/.credentials.yaml` 取 key（不落盘、不回显），默认 patch 换回 `<secrets 目录>/headless-model.yml`。传这个开关的有两类：工单显式打 `model:strong` / `model:paid`（`ci/dispatch.mjs:943`），以及 **rebase 解冲突路径**（`ci/dispatch.mjs:1559`，默认就用强模型）——这是全流程里唯一默认会碰凭据的一步。
 
-`DSH_HEADLESS_DRY=1 bash ci/headless-task.sh x` 可干跑打印 5 行（mode / keys / patch / patch_exists / lemonade），不启动 agent、不消耗 token。`lemonade=on` 只表示「本地路由已启用」，**不探活**；真探活见下一行。
+`DSH_HEADLESS_DRY=1 bash ci/headless-task.sh x` 可干跑打印 5 行（mode / keys / patch / patch_exists / local），不启动 agent、不消耗 token。`local=off` 是常态（2026-11-08 起无默认本地路由），**不探活**；真探活见下一行。
 
-`DSH_HEADLESS_DRY=1` 在 keys 关闭时会对 Lemonade 做一次 2 秒探活，失败只往 stderr 打一行 `⚠ Lemonade 探活失败`，不改那 5 行输出（那是给机器的契约）。
+`DSH_HEADLESS_DRY=1` 在 keys 关闭时会对显式 patch 指向的本地服务做一次 2 秒探活，失败只往 stderr 打一行 `⚠ 本地探活失败`，不改那 5 行输出（那是给机器的契约）。
 
-模型路由改 `ci/headless-local.yml` 的 `agent-default-model`；要换回云端强模型，显式设 `DSH_HEADLESS_ALLOW_CREDS=1` 并改 `<secrets 目录>/headless-model.yml`。
+模型路由由显式 patch 提供（`DSH_HEADLESS_PATCH`）；要换回云端强模型，显式设 `DSH_HEADLESS_ALLOW_CREDS=1` 并改 `<secrets 目录>/headless-model.yml`。
 
 ## 模型可用性（实测）
 
@@ -49,7 +49,7 @@ printf '%s' "在 src/index.js 加 subtract 并补测试，然后跑 verify.sh" |
 | siliconflow / DeepSeek-V4.1-Flash | ✅ 可用 | 1.7–2.2s 首字，跨多文件的复杂任务明显更稳，按量计费 |
 | siliconflow / Kimi-K2.7-Code | ✅ 可用 | 1.7s，代码向；备用 |
 | zhipu / glm-4.7-flash | ⚠️ 可用但限流 | 多次触发 `429 code 1305`，不适合无人值守 |
-| lemonade 本地 30B | ⚠️ 排队 | 单 slot 被 Hindsight 抽取占用时，请求直接挂住（实测 90s 超时） |
+| strata 本地（13305，仅显式 patch） | ✅ 可用 | Qwen4 35B-A3B，131072 ctx；需显式 `DSH_HEADLESS_PATCH` 才走这档 |
 
 切换强模型：`DSH_HEADLESS_PATCH=<secrets 目录>/headless-model-strong.yml bash ci/headless-task.sh -`。
 调度器里给 issue 加 `model:strong` label 即可自动切换，见 `docs/dispatch.md`。
