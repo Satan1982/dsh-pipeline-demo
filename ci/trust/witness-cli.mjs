@@ -56,6 +56,10 @@ function backfill(args) {
   const key = resolveKey();
   if (!key.privateKeyPath) { console.error('缺私钥：设置 DSH_WITNESS_KEY 或 DSH_SECRETS_DIR + DSH_WITNESS_KEY_ID'); process.exit(2); }
   const original = git(['rev-parse', 'HEAD']).trim();
+  // 分支名也要记：只记 SHA 时 finally 的 checkout --quiet <sha> 会把 HEAD 留在 detached
+  // 状态（实测：回填后在其上 git commit 产生悬空提交，main 没前进、push 报 up-to-date）
+  const originalBranch = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
+  const restore = originalBranch === 'HEAD' ? original : originalBranch;
   // 脏树预检（fail-closed，与 attestCommit 同口径）：逐提交 checkout 前先确认工作树干净，
   // 否则第一条 checkout 就抛未捕获异常（实测：未提交的 CLI 改动让整段回填崩在第一个提交）
   if (git(['status', '--porcelain']).trim()) {
@@ -81,7 +85,7 @@ function backfill(args) {
       else { refused.push(`${short}: ${r.why}`); console.log(`LOG ✗ ${short} 拒签：${r.why}`); }
     }
   } finally {
-    git(['checkout', '--quiet', original]);
+    git(['checkout', '--quiet', restore]);
   }
   console.log(`ok= true signed= ${ok} skipped= ${skipped} refused= ${refused.length}`);
   if (refused.length) process.exit(1);
