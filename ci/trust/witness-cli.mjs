@@ -56,12 +56,25 @@ function backfill(args) {
   const key = resolveKey();
   if (!key.privateKeyPath) { console.error('缺私钥：设置 DSH_WITNESS_KEY 或 DSH_SECRETS_DIR + DSH_WITNESS_KEY_ID'); process.exit(2); }
   const original = git(['rev-parse', 'HEAD']).trim();
+  // 脏树预检（fail-closed，与 attestCommit 同口径）：逐提交 checkout 前先确认工作树干净，
+  // 否则第一条 checkout 就抛未捕获异常（实测：未提交的 CLI 改动让整段回填崩在第一个提交）
+  if (git(['status', '--porcelain']).trim()) {
+    console.error('工作树不干净，拒绝回填（先提交或 stash）——逐提交 checkout 会被 git 中止');
+    process.exit(2);
+  }
   const range = git(['rev-list', '--reverse', `${from}..${to}`]).trim().split('\n').filter(Boolean);
   if (!range.length) { console.log('范围内无提交'); return; }
-  let ok = 0; const refused = [];
+  // 幂等：已覆盖的提交跳过（gaps 实测：断档散落在已覆盖提交之间，整段回填会重复签名 28 条）
+  const chainRead = readChain(chainFile);
+  const entries = chainRead.ok ? chainRead.entries.filter((e) => e && e.commit) : [];
+  let ok = 0; const refused = [], skipped = 0;
   try {
     for (const sha of range) {
       const short = git(['rev-parse', '--short', sha]).trim();
+      if (findCover(entries, { commit: sha, tree: git(['rev-parse', `${sha}^{tree}`]).trim() })) {
+        skipped++; console.log(`LOG · ${short} 已覆盖，跳过`);
+        continue;
+      }
       git(['checkout', '--detach', '--quiet', sha]);
       const r = attestCommit({ repoDir, issue: 'system', chainFile, privateKeyPath: key.privateKeyPath, keyId: key.keyId });
       if (r.ok) { ok++; console.log(`LOG ✓ ${short} 已签`); }
@@ -70,7 +83,7 @@ function backfill(args) {
   } finally {
     git(['checkout', '--quiet', original]);
   }
-  console.log(`ok= true signed= ${ok} refused= ${refused.length}`);
+  console.log(`ok= true signed= ${ok} skipped= ${skipped} refused= ${refused.length}`);
   if (refused.length) process.exit(1);
 }
 
