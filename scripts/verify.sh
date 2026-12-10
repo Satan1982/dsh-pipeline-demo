@@ -74,7 +74,16 @@ echo "== lint =="
 bash scripts/lint.sh
 
 echo "== unit test =="
-TEST_FILES=$(ls src/*.test.js ci/*.test.mjs ci/trust/*.test.mjs 2>/dev/null | tr '\n' ' ')
+# 显式清单必须与 node --test 隐式发现同规则（递归扫 *.test.{js,mjs,cjs}，排除
+# node_modules/.git/dist）。旧版是手写目录清单（src/ ci/ ci/trust/），每新增一个
+# 测试目录就静默漏跑一批、只能靠下面的等价性守卫事后报警（issue #258 实测：
+# ci/trust/ 的 5 个测试不在清单里，agent 自测全绿但门禁红）。清单从发现规则推导，
+# 新目录自动入清单；等价性守卫保留为兜底（node 发现规则变了它会先响）。
+TEST_FILES=$(find . \( -path ./node_modules -o -path ./.git -o -path ./dist \) -prune -o -type f \( -name '*.test.js' -o -name '*.test.mjs' -o -name '*.test.cjs' \) -print 2>/dev/null | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' ')
+if [ -z "$TEST_FILES" ]; then
+  echo "测试发现为空：显式清单没收集到任何 *.test.* 文件" >&2
+  exit 1
+fi
 echo "running $TEST_FILES"
 TEST_OUT=$(node --test --test-reporter=tap $TEST_FILES 2>&1 || true)
 printf '%s\n' "$TEST_OUT"
@@ -101,7 +110,7 @@ if [ "${IMPLICIT_TESTS:-}" != "$CUR_TESTS" ]; then
 fi
 echo "发现等价：隐式=显式=$CUR_TESTS"
 
-CUR_ASSERTS=$(grep -ho 'assert\.' src/*.test.js ci/*.test.mjs | wc -l | tr -d ' ')
+CUR_ASSERTS=$(grep -ho 'assert\.' $TEST_FILES | wc -l | tr -d ' ')
 
 # 文件集合指纹：计数相同不代表是同一批文件。删掉一个测试文件、再改名补一个，
 # 总数不动、断言数不动，只比计数就会被静默换血。指纹一变就必须显式 --bless，
@@ -109,7 +118,7 @@ CUR_ASSERTS=$(grep -ho 'assert\.' src/*.test.js ci/*.test.mjs | wc -l | tr -d ' 
 # 排序必须钉死 locale：`sort` 受 LC_ALL/LANG 影响（ledger-cli 与 ledger. 在 en_US 下
 # 顺序相反），同一个仓库在不同 shell 里会算出不同指纹、被误判成「测试文件集合变了」。
 # 指纹是门禁的锚，它的输入不能依赖跑它的人是谁。
-CUR_LIST=$(ls src/*.test.js ci/*.test.mjs | LC_ALL=C sort | tr '\n' ' ')
+CUR_LIST=$TEST_FILES
 CUR_FP=$(printf '%s' "$CUR_LIST" | sha256sum | cut -c1-16)
 
 echo "== test guard =="
