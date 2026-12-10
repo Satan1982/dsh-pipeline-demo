@@ -74,7 +74,7 @@ echo "== lint =="
 bash scripts/lint.sh
 
 echo "== unit test =="
-TEST_FILES=$(ls src/*.test.js ci/*.test.mjs | tr '\n' ' ')
+TEST_FILES=$(ls src/*.test.js ci/*.test.mjs ci/trust/*.test.mjs 2>/dev/null | tr '\n' ' ')
 echo "running $TEST_FILES"
 TEST_OUT=$(node --test --test-reporter=tap $TEST_FILES 2>&1 || true)
 printf '%s\n' "$TEST_OUT"
