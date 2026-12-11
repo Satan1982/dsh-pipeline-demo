@@ -33,7 +33,8 @@
 - 9 测试全过；verify PASS（--bless，基线随 d0202c4 入库）；eval-21 新增；评测两遍 ALL_PASS 一致（102000/102046）
 - land 链：ef66708（feat）→ cd36f79（台账）→ d0202c4（bless 基线），witness backfill 补签 3 提交（HEAD 9bb84a30 覆盖），GitHub+Gitee 同步
 - 中途 eval-13 曾红（witness 未覆盖新提交）→ backfill 后复绿——探针抓到真问题：land 链里 witness 补签不能忘
-- follow-up：dispatch.md:579 每日 job 位接入探针（边际成本≈0）
+- follow-up 已落地：doc-drift 探针接入 maybeDistill 每日 job（9a4e50c，exit 1 只报不 gate）；repo-map.md 行数断言随改随修实证（3184→3189）
+- 教训：land 链里 witness 补签不能忘——两次 eval-13 红都因新提交未签（backfill 后复绿）；verify.mjs 打印的是 witness 记录哈希不是 commit sha（排查时别被带偏）
 
 ## 命令池（只许取自本台账 acceptance，禁现场生成）
 
