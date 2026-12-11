@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一条命令把改动落到两个远端：门禁 -> 提交 -> 推送（https 失败自动走 SSH）-> 镜像 Gitee。
+# 一条命令把改动落到两个远端：门禁 -> 提交 -> 推送 -> witness 补签 -> 镜像 Gitee。
 #
 # 为什么要有它：主会话里「verify、git add、commit、push、push 失败改 ssh、mirror」原来是 4~6 轮，
 # 每轮都要一次模型往返。收敛成一次调用后，机械动作不再占用主会话的思考时间。
@@ -93,6 +93,9 @@ fi
 
 echo "== 4/5 推送 =="
 PUSHED=0
+# 推送前基线：推送成功后用它做 witness 补签的 --from（消除「land 忘补签 → eval-13 红」的人工步骤，
+# 2026-12-11 一天踩三次后固化）
+BASE=$("$GIT" rev-parse main)
 if [ -f "$SECRETS/github-token.txt" ] && [ -f "$SECRETS/askpass.sh" ]; then
   for attempt in 1 2 3; do
     if GIT_ASKPASS="$SECRETS/askpass.sh" \
@@ -117,6 +120,15 @@ if [ "$PUSHED" != "1" ]; then
     echo "缺少 $SECRETS/ssh-git.sh，放弃推送" >&2
     exit 1
   fi
+fi
+
+echo "== 4.5/5 witness 补签 =="
+# 推送链落地后补签 witness（eval-13 的前置）：脏树会被 witness-cli 自己拒签，安全。
+# 密钥路径可用 DSH_WITNESS_KEY 覆盖；链文件 .logs/witness.jsonl 与 verify.mjs 同口径。
+if [ -f ci/trust/witness-cli.mjs ]; then
+  DSH_WITNESS_KEY="${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}" \
+    node ci/trust/witness-cli.mjs backfill --from "$BASE" --to HEAD || \
+    echo "witness 补签失败（不影响推送；下次 verify 前手动补）"
 fi
 
 echo "== 5/5 镜像 Gitee =="
