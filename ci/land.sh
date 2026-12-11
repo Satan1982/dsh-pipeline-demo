@@ -44,6 +44,8 @@ echo "== 1/5 门禁 =="
 bash scripts/verify.sh
 
 echo "== 2/5 提交 =="
+# 提交前基线：提交后立即用它补签 witness（3/5 验签要求 HEAD 已被覆盖）
+BASE_PRE=$("$GIT" rev-parse main)
 # 只暂存「已跟踪文件」的改动。原来是 `git add -A`：任何自动生成的产物（成本报表、尝试日志
 # 之外的临时脚本）都会被顺手卷进下一次提交，2026-10-28 实测一个 95 行的报表噪声就是这样进仓库的。
 # 未跟踪的新文件需要明确放行：DSH_LAND_ALL=1（或先自己 `git add <文件>`）。
@@ -66,6 +68,12 @@ else
   "$GIT" commit -q -m "$MSG"
   HEAD_SHA=$("$GIT" rev-parse --short HEAD)
   echo "已提交 $HEAD_SHA"
+  # 提交后立刻补签（3/5 验签要求 HEAD 被 witness 覆盖；eval-13 的前置）
+  if [ -f ci/trust/witness-cli.mjs ]; then
+    DSH_WITNESS_KEY="$WITNESS_KEY" \
+      node ci/trust/witness-cli.mjs backfill --from "$BASE_PRE" --to HEAD || \
+      echo "witness 补签失败（继续，但 3/5 验签会拒绝推送）" >&2
+  fi
 fi
 
 if [ "${DSH_LAND_PUSH:-1}" = "0" ]; then
@@ -96,9 +104,6 @@ fi
 
 echo "== 4/5 推送 =="
 PUSHED=0
-# 推送前基线：推送成功后用它做 witness 补签的 --from（消除「land 忘补签 → eval-13 红」的人工步骤，
-# 2026-12-11 一天踩三次后固化）
-BASE=$("$GIT" rev-parse main)
 if [ -f "$SECRETS/github-token.txt" ] && [ -f "$SECRETS/askpass.sh" ]; then
   for attempt in 1 2 3; do
     if GIT_ASKPASS="$SECRETS/askpass.sh" \
@@ -123,15 +128,6 @@ if [ "$PUSHED" != "1" ]; then
     echo "缺少 $SECRETS/ssh-git.sh，放弃推送" >&2
     exit 1
   fi
-fi
-
-echo "== 4.5/5 witness 补签 =="
-# 推送链落地后补签 witness（eval-13 的前置）：脏树会被 witness-cli 自己拒签，安全。
-# 密钥路径可用 DSH_WITNESS_KEY 覆盖；链文件 .logs/witness.jsonl 与 verify.mjs 同口径。
-if [ -f ci/trust/witness-cli.mjs ]; then
-  DSH_WITNESS_KEY="$WITNESS_KEY" \
-    node ci/trust/witness-cli.mjs backfill --from "$BASE" --to HEAD || \
-    echo "witness 补签失败（不影响推送；下次 verify 前手动补）"
 fi
 
 echo "== 5/5 镜像 Gitee =="
