@@ -34,8 +34,9 @@ fi
 
 GIT=${DSH_GIT:-"C:/Program Files/Git/cmd/git.exe"}
 SECRETS=${DSH_SECRETS_DIR:-$(dirname "$ROOT")/.secrets}
-# witness 密钥：验签（3/5）与补签（4.5/5）共用；未注册进 keyring 时必须显式给
-export DSH_WITNESS_KEY=${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}
+# witness 密钥（验签 3/5 与补签 4.5/5 共用）：只在这两步内联传，不全局导出——
+# 全局导出会让 verify.sh 里的链状态敏感测试（trust-verify 的 attestCommit/main --mirror）拿到真密钥走错分支
+WITNESS_KEY=${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}
 REMOTE=${DSH_LAND_REMOTE:-https://github.com/Satan1982/dsh-pipeline-demo.git}
 SSH_REMOTE=${DSH_LAND_SSH_REMOTE:-ssh://git@ssh.github.com:443/Satan1982/dsh-pipeline-demo.git}
 
@@ -88,7 +89,7 @@ CHAIN=${DSH_WITNESS_FILE:-.logs/witness.jsonl}
 # docs/89 §六-1：governance/keys 存在时强制 ed25519 验签（未签名/撤销 key 都拒）。
 KEYRING_ARGS=()
 if [ -d governance/keys ]; then KEYRING_ARGS=(--keys governance/keys); fi
-if ! node "$VERIFY" --chain "$CHAIN" --repo . --land "$BASE" "${KEYRING_ARGS[@]}"; then
+if ! DSH_WITNESS_KEY="$WITNESS_KEY" node "$VERIFY" --chain "$CHAIN" --repo . --land "$BASE" "${KEYRING_ARGS[@]}"; then
   echo "验签未通过：拒绝推送未签名证据（docs/89 §3.1）" >&2
   exit 2
 fi
@@ -128,7 +129,7 @@ echo "== 4.5/5 witness 补签 =="
 # 推送链落地后补签 witness（eval-13 的前置）：脏树会被 witness-cli 自己拒签，安全。
 # 密钥路径可用 DSH_WITNESS_KEY 覆盖；链文件 .logs/witness.jsonl 与 verify.mjs 同口径。
 if [ -f ci/trust/witness-cli.mjs ]; then
-  DSH_WITNESS_KEY="${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}" \
+  DSH_WITNESS_KEY="$WITNESS_KEY" \
     node ci/trust/witness-cli.mjs backfill --from "$BASE" --to HEAD || \
     echo "witness 补签失败（不影响推送；下次 verify 前手动补）"
 fi
