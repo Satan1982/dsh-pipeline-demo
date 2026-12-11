@@ -76,6 +76,7 @@
 1 1030fa6d5ee6cafa assert.throws(() => runtimeMode(undefined), /非法内部档/);
 1 103a0d7c0d21268f assert.ok(r.findings.some((f) => f.severity === 'warn' && f.rule === 'diff-large'));
 1 10acaf75209275dd assert.match(body, /去掉 `needs-info`、重新打 `agent:ready`/);
+1 10bcc23a644e61c4 assert.equal(DISPATCH.includes("STRATA_NOAUTH: 'strata-local-noauth'"), true, '派单 env 应注入占位值');
 1 10db7411361d2743 assert.equal(w.result, 'warn');
 1 10fd0bd14556bb89 assert.equal(d.on, false);
 1 110c2ba9b98b0eed assert.equal(r.code, 'repo-not-allowed');
@@ -907,7 +908,6 @@
 1 a7f06db989a7e3c2 assert.equal(warn.blocked, false);
 1 a81518a32c8489db assert.equal(validateDone(null, n).ok, false);
 1 a8482f26780542fa assert.equal(maxOf(3, 9), 9);
-1 a8f39b85234c9286 assert.equal(DISPATCH.includes('STRATA_NOAUTH'), true, 'Strata 免 key 路由标记应存在');
 1 a914a8d4d1a2c680 assert.equal(covered.ok, true);
 1 a9329e88cab9f731 assert.equal(blockReason({ text: 'agent-exit-1', zeroTries: 3 }), '连续 3 次 0 token（模型没开始干活）');
 1 a9394d7e45aae721 assert.equal(s.ok, false);
@@ -1387,6 +1387,7 @@
 1 fa9cd155eb0e3eb9 assert.equal(a.count, 2);
 1 fad6c72e33c48029 assert.equal(up.seen.length, 1);
 1 fb201fb82fec0771 assert.equal(toFahrenheit(100), 212);
+1 fb2ef93f61e4da67 assert.equal(strataYml.includes("' apiKeyEnv: STRATA_NOAUTH'"), true, 'Strata patch 应声明占位 apiKeyEnv');
 1 fb6db0c240a9f97d assert.ok(existsSync(tpl), `模板应存在：${tpl}`);
 1 fb80556600acaa83 assert.deepEqual(splitVerify('cmd a\ncmd b\n\ncmd c'), ['cmd a', 'cmd b', 'cmd c']);
 1 fb834215f58b4782 assert.equal(summary.canClaim, false);

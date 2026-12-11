@@ -55,7 +55,15 @@ test('主档是 Strata 本地 Qwen4（2026-12-11 用户裁决：免费池不稳�
   }
   assert.equal(DISPATCH.includes('13305'), true, '主档应指向 Strata 13305');
   assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '主档模型应为 Qwen4');
-  assert.equal(DISPATCH.includes('STRATA_NOAUTH'), true, 'Strata 免 key 路由标记应存在');
+  // Strata 免 key 路由：声明占位 apiKeyEnv=STRATA_NOAUTH（llm-pi-ai 要求声明了就要有值），
+  // 派单 env 里 export 占位值（2026-12-11 实测定稿）。
+  const strataFn = DISPATCH.slice(
+    DISPATCH.indexOf('function writeStrataPatch'),
+    DISPATCH.indexOf('function writeStrongPatch'),
+  );
+  const strataYml = strataFn.slice(strataFn.indexOf('const yml = ['), strataFn.indexOf('].join(NL)'));
+  assert.equal(strataYml.includes("'        apiKeyEnv: STRATA_NOAUTH'"), true, 'Strata patch 应声明占位 apiKeyEnv');
+  assert.equal(DISPATCH.includes("STRATA_NOAUTH: 'strata-local-noauth'"), true, '派单 env 应注入占位值');
   assert.equal(existsSync(path.join(ROOT, 'ci', 'headless-local.yml')), false, '旧本地路由文件应已删除');
 });
 

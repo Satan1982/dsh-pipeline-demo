@@ -149,7 +149,8 @@ function parsePatchRoute(file) {
     baseURL: one(/^\s*baseURL:\s*(\S+)\s*$/m),
     apiKeyEnv: one(/^\s*apiKeyEnv:\s*(\S+)\s*$/m),
     model: one(/^\s*model:\s*(\S+)\s*$/m),
-    // Strata 本地档无需 key（13305 api_key=false）：apiKeyEnv=STRATA_NOAUTH 时跳过凭据检查。
+    // Strata 本地档声明占位 apiKeyEnv=STRATA_NOAUTH（llm-pi-ai 要求声明了就要有值）；
+    // 代理侧按 noAuth 跳过真实上游凭据检查（13305 免 key）。
     noAuth: /apiKeyEnv:\s*STRATA_NOAUTH/.test(text),
   };
 }
@@ -206,6 +207,10 @@ function writeStrataPatch() {
     '    providers:',
     '      dsh-strata:',
     '        displayName: Strata 本地 Qwen4（主档）',
+    // 2026-12-11 实测：llm-pi-ai 对**完全不写** apiKeyEnv 的路由报
+    // "No API key for provider"；对**声明**了 apiKeyEnv 的路由则要求该凭据存在。
+    // 本地免 key 服务的正确姿势：声明 apiKeyEnv=STRATA_NOAUTH（占位名），
+    // 调度器在派单 env 里 export STRATA_NOAUTH=<占位值>。代理侧按 noAuth 跳过上游凭据。
     '        apiKeyEnv: STRATA_NOAUTH',
     '        api: openai-completions',
     '        baseURL: http://127.0.0.1:13305/v1',
@@ -2675,7 +2680,8 @@ export async function runHeadless(cwd, prompt, env, timeout) {
     // 账本里看不到这些 run，只能自己从事件流里累加）。
     // 显式给空串：防止调度器进程自己环境里的 DSH_HEADLESS_PATCH / DSH_HEADLESS_ALLOW_CREDS 漏给 agent
     // （否则「默认无凭据」会被继承来的环境变量悄悄破坏，那是条看不见的凭据泄漏路径）。
-    last = await run(BASH, [path.join(REPO_DIR, 'ci/headless-task.sh'), '-'], { cwd, input: prompt, timeout, env: { ...winEnv(), ...scrubbedEnv(), DSH_INSTALL: INSTALL_DIR, ...env, DSH_HEADLESS_JSON: '1', DSH_HEADLESS_PATCH: env.DSH_HEADLESS_PATCH || '', DSH_HEADLESS_ALLOW_CREDS: env.DSH_HEADLESS_ALLOW_CREDS || '' }, clean: true });
+    last = await run(BASH, [path.join(REPO_DIR, 'ci/headless-task.sh'), '-'], { cwd, input: prompt, timeout, env: { ...winEnv(), ...scrubbedEnv(), DSH_INSTALL: INSTALL_DIR, ...env, DSH_HEADLESS_JSON: '1', DSH_HEADLESS_PATCH: env.DSH_HEADLESS_PATCH || '', DSH_HEADLESS_ALLOW_CREDS: env.DSH_HEADLESS_ALLOW_CREDS || '', // Strata 免 key 占位凭据：llm-pi-ai 要求声明了 apiKeyEnv 的路由必须有值（2026-12-11 实测）。
+    STRATA_NOAUTH: 'strata-local-noauth' }, clean: true });
     if (Number(last.code) < 0xC0000000) {
       const usage = sumUsage(last.out);
       return { ...last, raw: last.out, usage, out: finalText(last.out) };
