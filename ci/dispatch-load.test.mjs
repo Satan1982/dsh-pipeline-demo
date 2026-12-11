@@ -4,6 +4,9 @@
 // 门禁全绿、CI 全绿，但调度器一起来就 ReferenceError。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 test('dispatcher 模块可以被完整加载', async () => {
   process.env.DSH_DISPATCH_LOAD_ONLY = '1';
@@ -13,4 +16,31 @@ test('dispatcher 模块可以被完整加载', async () => {
   process.env.DSH_PERMISSION_MODE = process.env.DSH_PERMISSION_MODE ?? 'workspace-write';
   const mod = await import('../ci/dispatch.mjs');
   assert.equal(typeof mod, 'object');
+});
+
+// #270 seg-5：--issue 单跑此前完全不互斥（2026-12-11 j/k/m 三实例同时跑 attempt 日志互冻 20 分钟）。
+// 按单分片锁：同单串行、不同单互不影响；陈旧锁（进程已死）可接管。
+test('acquireLock：同文件第二次拿锁被拒，release 后可再拿；不同文件互不影响', async () => {
+  process.env.DSH_DISPATCH_LOAD_ONLY = '1';
+  const mod = await import('../ci/dispatch.mjs');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'dispatch-lock-'));
+  const fileA = path.join(dir, 'lock-a');
+  const fileB = path.join(dir, 'lock-b');
+  try {
+    const first = mod.acquireLock(fileA);
+    assert.equal(first.ok, true, '首次拿锁应成功');
+    const second = mod.acquireLock(fileA);
+    assert.equal(second.ok, false, '同一文件第二次必须被拒（互斥）');
+    assert.ok(second.holder?.pid, '被拒时要给出持有者信息');
+    const other = mod.acquireLock(fileB);
+    assert.equal(other.ok, true, '不同文件（不同单）不受影响');
+    other.release?.();
+    first.release?.();
+    const third = mod.acquireLock(fileA);
+    assert.equal(third.ok, true, 'release 后可再拿');
+    third.release?.();
+    assert.equal(existsSync(fileA), false, 'release 应删掉锁文件');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

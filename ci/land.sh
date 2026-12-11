@@ -45,8 +45,24 @@ WITNESS_KEY_WIN=$(cygpath -w "$WITNESS_KEY" 2>/dev/null || echo "$WITNESS_KEY")
 REMOTE=${DSH_LAND_REMOTE:-https://github.com/Satan1982/dsh-pipeline-demo.git}
 SSH_REMOTE=${DSH_LAND_SSH_REMOTE:-ssh://git@ssh.github.com:443/Satan1982/dsh-pipeline-demo.git}
 
+# #270 seg-4：门禁子进程必须剥掉凭据环境变量。export POOL_TOKEN 之后 semantic-review 两测试假红
+# （'block' !== 'skipped'——测试断言「没有凭证时跳过」，凭据被继承了）：凭据只给 headless 用，
+# 不给门禁。门禁是裁判，裁判手里不能有机密。
+sanitize_gate_env() {
+  local -a strip=()
+  local v
+  for v in POOL_TOKEN MODELSCOPE_API_TOKEN SILICONFLOW_API_KEY DSH_WITNESS_KEY GITHUB_TOKEN GITEE_TOKEN; do
+    if [ -n "${!v+x}" ]; then strip+=("$v"); fi
+  done
+  if [ "${#strip[@]}" -eq 0 ]; then
+    "$@"
+    return $?
+  fi
+  env -u "${strip[@]}" "$@"
+}
+
 echo "== 1/5 门禁 =="
-bash scripts/verify.sh
+sanitize_gate_env bash scripts/verify.sh
 
 echo "== 2/5 提交 =="
 # 只暂存「已跟踪文件」的改动。原来是 `git add -A`：任何自动生成的产物（成本报表、尝试日志

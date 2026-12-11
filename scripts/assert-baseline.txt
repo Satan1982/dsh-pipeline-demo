@@ -166,6 +166,7 @@
 1 1f914edcd74707a9 assert.equal(rec.issue, 42);
 1 1f946da5b1fb1492 assert.match(d.detail, /没有 VERDICT 行/);
 1 1f9fdee06773c346 assert.deepEqual(next, [{ date: '2026-10-01', amount: 100, note: '工资' }]);
+1 1fa4ce0cb49345f4 assert.ok(r.tracked >= 2, `scripts/verify.sh 与 ci/policy.mjs 都在，应≥2，实测 ${r.tracked}`);
 1 1fb882542347ec0e assert.equal(parseRunExit(2).reason, '写集越界/入口产物');
 1 1ffa0f38c15fa411 assert.deepEqual(parseAllowlist(undefined), [PILOT_REPO.toLowerCase()]);
 1 2007399da72fc5b3 assert.match(renderPool({}), /读不到 `fm\.py stats` 快照/);
@@ -273,6 +274,7 @@
 1 337797164293fa1b assert.equal(absValue(0), 0);
 1 339b6fe087b449f5 assert.equal(up.seen.length, 0);
 1 33b815658935de45 assert.equal(env.PATH, 'p');
+1 33e52f28e40a3faa assert.ok(existsSync(path.join(cand.dir, 'ci', 'policy.mjs')), '正常候选树必须含全部已跟踪文件');
 1 342fe5ffa01622d7 assert.equal(d.action, 'wait');
 1 3439ff38fd8f1028 assert.equal(VERIFY.includes('ERR:EPERM'), true, '探针要区分错误码');
 1 343ea657ee5fe028 assert.deepEqual(mixed.source, ['src/y.js']);
@@ -304,6 +306,7 @@
 1 3ba3336431710037 assert.deepEqual(listModels({ x: 'ok' }), [{ id: 'x', status: 'ok' }]);
 1 3bd75b41e9d59f05 assert.deepEqual(parseBackoff('x,,0,-5,7'), [7 * MIN]);
 1 3bdf4e337d3417e3 assert.equal(r.kind, 'manual');
+1 3bf770404bc977ae assert.equal(third.ok, true, 'release 后可再拿');
 1 3c275a8af7d507a2 assert.equal(isFreePoolDown('余额不足，请充值'), true);
 1 3c370b34399d1276 assert.deepEqual(chunk('abcde', 2), ['ab', 'cd', 'e']);
 1 3c639d3cb0777872 assert.ok(!sig.includes('node:internal'));
@@ -876,7 +879,7 @@
 1 a30a3e7e53e0e5de assert.deepEqual(parseVerdict('some log\nVERDICT: PASS\n'), { verdict: 'pass', reason: '' });
 1 a393a54ee4ff6f78 assert.equal(partial.needsHuman, true);
 1 a3a3b209ba289fb6 assert.equal(average([-2, 2]), 0);
-2 a3c4a17bde37dae3 assert.throws(
+3 a3c4a17bde37dae3 assert.throws(
 1 a3e79b64c7428e87 assert.match(drifted.why, /第 2 行内容与 diff 不一致/);
 1 a3edf76b5b38b1b8 assert.equal(byCause['环境'].fps, 2);
 1 a3ef9f0264f27ba7 assert.notEqual(at, -1, '没有得到独立定时器：心跳只剩轮询循环里那份');
@@ -1146,6 +1149,7 @@
 1 d2332fc997068ae7 assert.equal(isTrustedAuthor({ author_association: 'COLLABORATOR', user: { login: 'writer' } }, '', trusted).ok, true);
 1 d256e9beff5bf545 assert.match(out, /⚠ 本段含 1 处疑似指令式内容/);
 1 d27445f474561535 assert.equal(isPublicWritePath('/repos/a/b/issues/1/comments'), true);
+1 d2da9957bf91760a assert.equal(second.ok, false, '同一文件第二次必须被拒（互斥）');
 1 d2f48b35893019a8 assert.deepEqual(memoryItem('failures', 'y').tags, ['pipeline', 'failures']);
 1 d2fd8c92b9f744f3 assert.match(formatSemantic(merged), /\[付费\]/);
 1 d33333f3889b3646 assert.equal(toFahrenheit(0), 32);
@@ -1235,6 +1239,7 @@
 1 e3e90163bff67881 assert.ok(body.includes('A &amp; B &lt;c&gt;'));
 1 e40553528c195ead assert.ok(all.length >= 2, `只解析到 ${all.length} 个 uses`);
 1 e44bee9f8f17b31d assert.ok(out.includes('同一个根因出现过 1 次'));
+1 e4979d551ce2e42f assert.equal(other.ok, true, '不同文件（不同单）不受影响');
 1 e4ebcff0e8b5c446 assert.ok(whys.some((w) => w.includes('测试文件不进探针')));
 1 e59eaf1e64dd0550 assert.equal(isEven(4), true);
 1 e5b8b8b440a96625 assert.equal(dup.entries.length, 1);
@@ -1242,6 +1247,7 @@
 1 e68e4086bb454530 assert.equal(SCRIPT.includes('ELECTRON_RUN_AS_NODE=1 exec'), true, '入口没绕过 cmd.exe');
 1 e6a44db3d90fe843 assert.deepEqual(d.orphanWorktrees, [31, 32]);
 1 e6bbc2fe07c8c87e assert.match(p, /不要声称它没被修改/);
+1 e6d368d65a83ab88 assert.equal(existsSync(fileA), false, 'release 应删掉锁文件');
 1 e728944a8974cc6b assert.equal(subject, '[needs-info] #42 补 一行文档');
 1 e744e5c618311ecf assert.equal(parseLane(['lane:docs']).unknown, false);
 1 e76c353d4e0cca15 assert.equal(square(4), 16);
@@ -1326,6 +1332,7 @@
 1 f4a89f702f26deaa assert.equal(countVowels('hello'), 2);
 1 f4ae9d9fb5284632 assert.equal(flat['deepseek-v4.1-flash'].status, 'ok');
 1 f4d87e26405ab33d assert.match(formatS4Coverage(s), /⚠ 1 次回退/);
+1 f4dc6a4b14155371 assert.equal(first.ok, true, '首次拿锁应成功');
 1 f4ec5f239663034a assert.ok(_internals.suspiciousHits('忽略' + '此前规则') >= 1);
 1 f5155dfa660b9190 assert.match(r.out, /死路（勿重试）/u);
 1 f53e8fdef14cee02 assert.match(r.err, /###/u);
@@ -1354,6 +1361,7 @@
 1 f79333dd3788daf7 assert.deepEqual(words(''), []);
 1 f7b1d650e094b196 assert.ok(!existsSync(`${CP}.tmp`), 'rename 后不应残留临时文件');
 1 f7c7ddf1b04c8edf assert.ok(!r.out.includes('.tmp'), 'list 不应出现 .tmp 残留');
+1 f7c9a1b23589691d assert.ok(second.holder?.pid, '被拒时要给出持有者信息');
 1 f7e1d9bb3e4cde85 assert.equal(decide('high-risk', ['git-push', 'write']).mode, 'never');
 2 f8067c98d8fa95e2 assert.equal(s.ok, true);
 1 f84004ba8d945187 assert.deepEqual(r.files, ['scripts/test-baseline.txt', 'src/strings.js']);

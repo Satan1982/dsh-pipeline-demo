@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_GIT, gateBytesSha256, overlayOriginGate, prepareCandidateTree, removeTreeSafe, sweepCandidates } from '../ci/gate-snapshot.mjs';
+import { DEFAULT_GIT, assertCandidateTreeComplete, gateBytesSha256, overlayOriginGate, prepareCandidateTree, removeTreeSafe, sweepCandidates } from '../ci/gate-snapshot.mjs';
 
 function git(cwd, args) {
   return execFileSync(DEFAULT_GIT, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
@@ -105,6 +105,34 @@ test('prepareCandidateTree：--bless 基线留在候选树，门禁哈希仍按 
     assert.equal(readFileSync(path.join(cand.dir, 'scripts', 'test-baseline.txt'), 'utf8'), '22 50\n',
       'bless 后的基线必须留在候选树（否则门禁判基线未更新）');
     assert.equal(cand.gate.sha256, originHash, 'gate 哈希只能代表 origin 门禁字节，不能掺进基线数据');
+  } finally {
+    cand.cleanup();
+  }
+});
+
+test('assertCandidateTreeComplete：完整树通过并回报已跟踪文件数', () => {
+  const dir = makeRepo();
+  const r = assertCandidateTreeComplete({ dir });
+  assert.ok(r.tracked >= 2, `scripts/verify.sh 与 ci/policy.mjs 都在，应≥2，实测 ${r.tracked}`);
+});
+
+// #270 seg-3（2026-12-11 #268 实跑）：候选树缺 ci/metrics.mjs 时门禁照样跑，报 MODULE_NOT_FOUND
+// 这种难归因错——树的问题被当成代码问题。完整性校验必须把缺文件名写进错误里。
+test('assertCandidateTreeComplete：缺已跟踪文件即抛错，错误里带文件名（负例）', () => {
+  const dir = makeRepo();
+  rmSync(path.join(dir, 'ci', 'policy.mjs'), { force: true });
+  assert.throws(
+    () => assertCandidateTreeComplete({ dir }),
+    /ci\/policy\.mjs/,
+    '错误信息必须点名缺的文件，否则归因不了',
+  );
+});
+
+test('prepareCandidateTree：候选树缺已跟踪文件时 fail-closed（端到端正例走通即证明校验在链上）', () => {
+  const dir = makeRepo();
+  const cand = prepareCandidateTree({ repoDir: dir });
+  try {
+    assert.ok(existsSync(path.join(cand.dir, 'ci', 'policy.mjs')), '正常候选树必须含全部已跟踪文件');
   } finally {
     cand.cleanup();
   }

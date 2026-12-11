@@ -7,6 +7,11 @@ process.env.DSH_CREDENTIALS = 'D:/nonexistent-test-secrets/.credentials.yaml';
 delete process.env.MODELSCOPE_API_TOKEN;
 delete process.env.SILICONFLOW_API_KEY;
 delete process.env.ZHIPU_API_KEY;
+// #270 seg-4：POOL_TOKEN（免费池）也要剥——land.sh 门禁此前继承 export 的 POOL_TOKEN，
+// 「没有凭证时跳过」两测试假红（'block' !== 'skipped'，实测 2026-12-11）。测试对调用方环境免疫。
+delete process.env.POOL_TOKEN;
+delete process.env.DSH_WITNESS_KEY;
+delete process.env.GITHUB_TOKEN;
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

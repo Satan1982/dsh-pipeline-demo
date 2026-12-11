@@ -660,9 +660,9 @@ const LOCK_BEAT_INTERVAL_MS = Number(process.env.DSH_LOCK_BEAT_INTERVAL_MS ?? 30
 const LOCK_MODE = ONCE ? 'once' : 'serve';
 
 // 谁在跑：只有「进程还活着且锁不算太旧」才算占用，否则视为陈旧可接管。
-function lockHolder() {
+function lockHolder(file = LOCK_FILE) {
   let cur = null;
-  try { cur = JSON.parse(readFileSync(LOCK_FILE, 'utf8')); } catch { return null; }
+  try { cur = JSON.parse(readFileSync(file, 'utf8')); } catch { return null; }
   if (!cur?.pid) return null;
   let alive = false;
   // EPERM 的意思是「进程在，但没权限发信号」，不是「死了」：Windows 上跨用户或提权的进程
@@ -674,8 +674,8 @@ function lockHolder() {
   return held ? cur : null;
 }
 
-function ownsLock() {
-  try { return JSON.parse(readFileSync(LOCK_FILE, 'utf8')).pid === process.pid; } catch { return false; }
+function ownsLock(file = LOCK_FILE) {
+  try { return JSON.parse(readFileSync(file, 'utf8')).pid === process.pid; } catch { return false; }
 }
 
 // `--status` 用的只读视角：锁文件里写了什么、那个 pid 现在死没死、心跳是否还算新鲜。
@@ -704,36 +704,36 @@ function recentKinds(n) {
   } catch { return []; }
 }
 
-function acquireLock() {
+export function acquireLock(file = LOCK_FILE) {
   if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
   const me = lockPayload({ pid: process.pid, at: new Date().toISOString(), mode: LOCK_MODE });
-  const write = () => writeFileSync(LOCK_FILE, JSON.stringify(me));
+  const write = () => writeFileSync(file, JSON.stringify(me));
   // 只有锁还是自己写的那份才删。常驻进程被接管后退出时若无条件 unlink，会把新持有者的锁删掉，
   // 第三个进程再「接管」一次——2026-10-25 07:17 实测就是这样滚成「谁都没有锁、也没有常驻进程」。
   const release = () => {
     try {
-      if (JSON.parse(readFileSync(LOCK_FILE, 'utf8')).pid !== process.pid) return;
-      unlinkSync(LOCK_FILE);
+      if (JSON.parse(readFileSync(file, 'utf8')).pid !== process.pid) return;
+      unlinkSync(file);
     } catch { /* 已经没了 */ }
   };
 
   try {
-    writeFileSync(LOCK_FILE, JSON.stringify(me), { flag: 'wx' });
+    writeFileSync(file, JSON.stringify(me), { flag: 'wx' });
     return { ok: true, release };
   } catch (e) {
     if (e.code !== 'EEXIST') throw e;
   }
 
-  if (lockHolder()) return { ok: false, holder: lockHolder() };
+  if (lockHolder(file)) return { ok: false, holder: lockHolder(file) };
 
   let cur = null;
-  try { cur = JSON.parse(readFileSync(LOCK_FILE, 'utf8')); } catch { cur = null; }
+  try { cur = JSON.parse(readFileSync(file, 'utf8')); } catch { cur = null; }
   log(`接管陈旧锁（pid=${cur?.pid ?? '?'} 起于 ${cur?.at ?? '?'}）`);
   write();
   // 两个进程可能同时判「陈旧」并各写一份锁；写完必须回头确认赢的是自己，否则让位。
-  if (!ownsLock()) {
+  if (!ownsLock(file)) {
     let other = null;
-    try { other = JSON.parse(readFileSync(LOCK_FILE, 'utf8')); } catch { /* 读不到就让上面那次重试 */ }
+    try { other = JSON.parse(readFileSync(file, 'utf8')); } catch { /* 读不到就让上面那次重试 */ }
     return { ok: false, holder: other ?? { pid: '?', at: '?' } };
   }
   return { ok: true, release };
@@ -1225,7 +1225,10 @@ async function verifyWorktree(wt) {
       }
     }
   } catch (e) {
-    return { ok: false, detail: `候选树生成失败（fail-closed，未执行工作树门禁）：${e.message}` };
+    // #270 seg-3：完整性校验失败是环境问题（树没建全），不是代码不合格——
+    // 记成普通失败会让同一张工单白烧重试预算（红线：环境失败不消耗重试预算）。
+    const env = /候选树不完整/.test(e.message) ? { ok: false, env: true, detail: `ENV_FAIL: ${e.message}` } : null;
+    return env || { ok: false, detail: `候选树生成失败（fail-closed，未执行工作树门禁）：${e.message}` };
   }
   try {
     let v;
@@ -3133,11 +3136,16 @@ async function main() {
   }
 
   // --issue 单跑是 operator 显式点名的一单：pass3 先 --pause 让常驻不再领新单，但常驻仍持有
-  // 调度锁（它只是不领单），这里若照常抢锁会被静默挡回；单跑不写锁，跑完也不留锁。
-  const lock = FORCE_ISSUE ? { ok: true, release() {} } : acquireLock();
+  // 调度锁（它只是不领单），这里若照常抢锁会被静默挡回；单跑不写主锁。
+  // #270 seg-5：不写主锁 ≠ 不互斥——同一单的多个 --issue 实例此前毫无互斥（2026-12-11 实测
+  // j/k/m 三实例同时跑 attempt，日志互相冻结 20 分钟）。改用按单分片的锁：同单串行，
+  // 不同单/常驻互不影响。陈旧判定沿用主锁口径（进程死了超时即可接管）。
+  const lock = FORCE_ISSUE
+    ? acquireLock(path.join(LOG_DIR, `dispatch.lock.issue-${FORCE_ISSUE}`))
+    : acquireLock();
   if (!lock.ok) {
     // 计划任务每 5 分钟拿 --once 来敲门，常驻进程在跑时不该刷日志
-    if (!ONCE) log(`已有调度器在跑（pid=${lock.holder.pid} 起于 ${lock.holder.at}），本次直接退出`);
+    if (!ONCE) log(`锁被占用（pid=${lock.holder.pid} 起于 ${lock.holder.at}），本次直接退出`);
     return;
   }
   process.on('exit', lock.release);

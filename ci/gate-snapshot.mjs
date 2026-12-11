@@ -128,6 +128,21 @@ export function overlayOriginGate({ repoDir, ref = DEFAULT_REF, gitBin = DEFAULT
 //   1) 跑之前工作树就是干净的，agent 事后改文件影响不到这次判定；
 //   2) 门禁字节与工作树状态解耦，同一候选树可重放；
 //   3) 不再把 origin 门禁 checkout 进 agent 的工作树（历史上会把它写脏，和「脏树拒签」打架）。
+// 候选树完整性校验（#270 seg-3，2026-12-11 #268 实跑教训）：
+// 候选树缺已跟踪文件时门禁照样跑，报 MODULE_NOT_FOUND 这类难归因错——树的问题被当成代码问题。
+// 建树后逐文件核对 HEAD 下 GATE_PATHS 的全部已跟踪文件，缺一个就 fail-closed。
+export function assertCandidateTreeComplete({ dir, ref = 'HEAD', paths = GATE_PATHS, gitBin = DEFAULT_GIT } = {}) {
+  if (!dir) throw new Error('缺 dir');
+  const tracked = execFileSync(gitBin, ['ls-tree', '-r', '--name-only', ref, '--', ...paths], {
+    cwd: dir, encoding: 'utf8', windowsHide: true,
+  }).split('\n').map((s) => s.trim()).filter(Boolean);
+  const missing = tracked.filter((rel) => !existsSync(path.join(dir, rel)));
+  if (missing.length) {
+    throw new Error(`候选树不完整：HEAD 下 ${paths.join('/')} 有 ${tracked.length} 个已跟踪文件，候选树缺 ${missing.length} 个（${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}）——拒绝跑门禁`);
+  }
+  return { tracked: tracked.length };
+}
+
 export function prepareCandidateTree({ repoDir, ref = 'HEAD', gateRef = DEFAULT_REF, gitBin = DEFAULT_GIT, paths = GATE_PATHS, keep = false, root = os.tmpdir(), prefix = 'dsh-gate-' } = {}) {
   if (!repoDir) throw new Error('缺 repoDir');
   // root：门禁要能以低权用户跑，而低权进程穿不过管理员的 %TEMP%。
@@ -176,6 +191,8 @@ export function prepareCandidateTree({ repoDir, ref = 'HEAD', gateRef = DEFAULT_
     execFileSync(gitBin, ['checkout', gateRef, '--', ...paths], { cwd: tmp, stdio: 'pipe', windowsHide: true });
     const gate = gateBytesSha256(tmp, paths);
     for (const [rel, buf] of blessed) writeFileSync(path.join(tmp, rel), buf);
+    // 完整性校验放在最后（overlay 只覆盖不删文件，bless 基线回填也只写两个已知文件）。
+    assertCandidateTreeComplete({ dir: tmp, ref, paths, gitBin });
     return { dir: tmp, ref, gateRef, gate, cleanup };
   } catch (e) {
     cleanup();

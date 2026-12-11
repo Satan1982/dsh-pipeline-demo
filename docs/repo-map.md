@@ -12,7 +12,7 @@ dsh-pipeline-demo/
 ├── .github/workflows/         # ci.yml（PR 门禁）+ release.yml（v* tag 发版）
 ├── .githooks/                 # worktree core.hooksPath 指向它，commit 时跑机械评审
 ├── ci/                        # 调度器与门禁全家桶（~90 文件，每模块带 *.test.mjs）
-│   ├── dispatch.mjs           # 常驻调度器主循环（3210 行）
+│   ├── dispatch.mjs           # 常驻调度器主循环（3218 行）
 │   ├── semantic-review.mjs    # 语义评审团（476 行）
 │   ├── review.mjs             # 机械规则评审（只看 diff 形状）
 │   ├── event.mjs              # 事件落盘 + ALERT.md 停机单原子写
