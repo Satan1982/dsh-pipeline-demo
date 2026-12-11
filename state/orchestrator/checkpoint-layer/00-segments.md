@@ -1,0 +1,30 @@
+# 段台账 · checkpoint-layer（issue #264 · 2026-12-11）
+
+> runbook 10 弱档流水线台账。pre-flight 期望值由命令产出（主代理只填命令不填数）。
+> pre-flight（2026-12-11 09:27 实测）：ci/checkpoint* 文件=0；eval 任务=19；checkpoints 目录=0；test-baseline=565 tests/1497 asserts。
+
+## 段清单
+
+| 段 | 内容 | acceptance（预注册） | 回滚点 | 预算 |
+|---|---|---|---|---|
+| seg-1 | 方案（外包 review 槽，方案外包变体） | ①方案验收命令进本台账 acceptance ②方案文件清单 vs 段范围 grep 对拍一致 ③方案引用 文件:行号 ls 验证存在 | plan.md 落盘前无改动 | ≤¥0.2 单次强档 |
+| seg-2 | 实现 ci/checkpoint.mjs + ci/checkpoint.test.mjs | `node --test ci/checkpoint.test.mjs` exit 0 且断言数 ≥8；负向测试：破坏检查点文件内容（非法 UTF-8 字节）→ resume 判 fail exit≠0 | git checkout -- ci/ 回滚 | 自做 | 09:32 完成：11 测试全过（断言 33）；NUL 字节负向测试 exit≠0 ✓ |
+| seg-3 | 评测集成 state/eval/tasks/eval-20.md | `node state/eval/run-eval.mjs` 跑批含 eval-20 且 PASS；期望值：eval 任务数 19→20（find 口径） | 删 eval-20.md | 自做 | 09:34 完成：20 任务全 PASS，两跑「两次一致」ALL_PASS |
+| seg-4 | 收口：bless 基线 + verify + land + 关单 | `bash scripts/verify.sh` VERDICT PASS；`node state/eval/run-eval.mjs` ALL_PASS 两次一致；`gh issue view 264 --json state` = CLOSED | land 前 git reset | 自做 | 进行中（bless+verify 已 PASS，eval 已一致，剩 land+关单） |
+
+## 负向测试（seg-2 预注册破坏手法）
+
+- 破坏手法：向检查点文件注入非法 UTF-8 字节（NUL 字节 0x00）→ resume 必须抛错 exit≠0（内容破坏须让读取抛错，合法 UTF-8 垃圾不触发——runbook 10 §9 死路）
+- 破坏目标：解析路径（readFileSync + 结构解析），不是表头/不存在模式
+
+## 命令池（只许取自本台账 acceptance，禁现场生成）
+
+- `node --test ci/checkpoint.test.mjs`
+- `node state/eval/run-eval.mjs`
+- `bash scripts/verify.sh`
+- `bash scripts/verify.sh --bless`（seg-4：新增测试须同 PR bless 基线）
+- `gh issue view 264 --json state -q .state`
+
+## 教训（本任务起手读，无则空）
+
+无（本 slug 首任务）。
