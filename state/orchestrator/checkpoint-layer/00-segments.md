@@ -17,6 +17,14 @@
 - 破坏手法：向检查点文件注入非法 UTF-8 字节（NUL 字节 0x00）→ resume 必须抛错 exit≠0（内容破坏须让读取抛错，合法 UTF-8 垃圾不触发——runbook 10 §9 死路）
 - 破坏目标：解析路径（readFileSync + 结构解析），不是表头/不存在模式
 
+## 评审 follow-up（09:53，commit ef86bf5）
+
+评审（reviewer-checkpoint，VERDICT PASS 无高级别）三处中危＋低危已修：
+- tmp 名随机 UUID（并发/symlink 劫持）；rename 失败删 tmp 再抛
+- 回归 after() 只删自建文件（真实检查点不被连坐删除）
+- slug 拒 Windows 保留名；内容行拒 ### 开头（节注入）；--exit 整数校验；parseArgs 不吞值；main 守卫 realpath 对齐
+- 测试 11→16 全过；verify PASS（--bless 同 PR）；评测 ALL_PASS 两次一致；GitHub verify check success；Gitee 镜像同步；witness backfill 已签
+
 ## 命令池（只许取自本台账 acceptance，禁现场生成）
 
 - `node --test ci/checkpoint.test.mjs`
