@@ -53,7 +53,13 @@ const DEFAULT_TIMEOUT_MS = 240_000;
 const CRED_KEY = ['SILICONFLOW', 'API', 'KEY'].join('_');
 // diff 太长时截断：评审要的是「有没有满足验收」，不是逐字读完全部实现。
 const MAX_DIFF_CHARS = 40_000;
-const GIT = 'C:/Program Files/Git/cmd/git.exe';
+// git 解析链（#277 统一，与 dispatch.mjs 的 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+const GIT_CANDIDATES = [
+  process.env.DSH_GIT,
+  'C:/Program Files/Git/cmd/git.exe',
+  'C:/Program Files/Git/bin/git.exe',
+].filter(Boolean);
+const GIT = GIT_CANDIDATES.find((p) => existsSync(p)) ?? 'git';
 
 /**
  * 取 worktree 里 origin/main...HEAD 的 diff（runTask 调用时改动已 commit）。

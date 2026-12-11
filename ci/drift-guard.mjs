@@ -18,7 +18,12 @@ import { sha256 } from './gate-snapshot.mjs';
  *  跑批产物不算 agent 漂移，纳入白名单。 */
 export const ALLOW_PREFIXES = ['.logs/', '.worktrees/', 'dist/', '.backups/', 'state/eval/'];
 
-export const DEFAULT_GIT = process.env.DSH_GIT || 'C:/Program Files/Git/cmd/git.exe';
+// git 解析链（#277 统一，与 dispatch.mjs 的 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+export const DEFAULT_GIT = [
+  process.env.DSH_GIT,
+  'C:/Program Files/Git/cmd/git.exe',
+  'C:/Program Files/Git/bin/git.exe',
+].filter(Boolean).find((p) => existsSync(p)) ?? 'git';
 
 /** `git status --porcelain -uall --ignored=matching` 的一行 → { flag, path }。
  *  忽略条目是 '!! path'，未跟踪是 '?? path'；带空格/中文的路径会被引号包住，去掉引号即可。

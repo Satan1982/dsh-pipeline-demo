@@ -18,7 +18,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const GIT = 'C:/Program Files/Git/cmd/git.exe';
+// git 解析链（#277 统一，与 dispatch.mjs 的 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+const GIT_CANDIDATES = [
+  process.env.DSH_GIT,
+  'C:/Program Files/Git/cmd/git.exe',
+  'C:/Program Files/Git/bin/git.exe',
+].filter(Boolean);
+const GIT = GIT_CANDIDATES.find((p) => existsSync(p)) ?? 'git';
 const ROOT = 'C:\\ProgramData\\dsh-jobs\\launcher-drill';
 const CWD = 'C:\\ProgramData\\dsh-gate\\drill';
 const tmp = mkdtempSync(path.join(tmpdir(), 'dsh-launcher-drill-'));
