@@ -778,6 +778,7 @@
 1 909ace5ae4050fe8 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: 'Auto' }), 'auto');
 1 90b3922275f97eb8 assert.deepEqual(extractAssertions(text, 'assessment-20261015.md'), []);
 1 913e769767f5d776 assert.equal(strict.verdict, 'BLOCKED');
+1 915e3bc53afd5807 assert.ok(!/^['"]|['"]$/.test(got), '值不应带引号');
 1 919c9dab26ed90f0 assert.equal(s.ratePct, 50);
 1 91a4b94e3232a88d assert.equal(roundTo(0, 2), 0);
 1 91a82ff5789dd4ff assert.equal(s.unknown, 1);
@@ -1207,6 +1208,7 @@
 1 d9fba3ccf2190da3 assert.equal(slugify(' A B '), 'a-b');
 1 da00f34046543dc7 assert.equal(d.entry.gaveUp, true);
 1 da0ccd20f18ed91b assert.ok(r.errors.some((e) => e.includes('写事件失败')));
+1 dadf24d399811588 assert.equal(readRegCredential('NO_SUCH_KEY_XYZ_273'), '');
 1 daf4c51ab9ef6c7d assert.match(text, /^# exit: 0$/m);
 1 db0f4120c0c168c3 assert.match(r.err, /slug/u);
 1 db92ba39c0750391 assert.equal(minOf(5, 5), 5);
@@ -1315,6 +1317,7 @@
 1 ef742d99454cfc41 assert.deepEqual(memoryItem('pool', 'x'), {
 1 ef9bb2c9de7b217e assert.equal(summary.n, 3);
 3 efc5f68b74086b28 assert.equal(isExemptContext(line), true);
+1 efe3319ce5725c6e assert.ok(!got.includes('\n'), '值不应带换行');
 1 f018c4c86a27bd3f assert.equal(res.status, 200);
 1 f0362a4f6542bbae assert.equal(isWorkingTreeClean(dir), false);
 1 f09bce06a7022340 assert.deepEqual(r.errors, []);

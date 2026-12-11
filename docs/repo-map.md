@@ -13,7 +13,7 @@ dsh-pipeline-demo/
 ├── .githooks/                 # worktree core.hooksPath 指向它，commit 时跑机械评审
 ├── ci/                        # 调度器与门禁全家桶（~90 文件，每模块带 *.test.mjs）
 │   ├── dispatch.mjs           # 常驻调度器主循环（3383 行）
-│   ├── semantic-review.mjs    # 语义评审团（476 行）
+│   ├── semantic-review.mjs    # 语义评审团（493 行）
 │   ├── review.mjs             # 机械规则评审（只看 diff 形状）
 │   ├── event.mjs              # 事件落盘 + ALERT.md 停机单原子写
 │   ├── plan.mjs               # 规格 → 任务批量建单（--graph/--dry/--create）

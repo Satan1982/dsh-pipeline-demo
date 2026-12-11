@@ -12,6 +12,9 @@ delete process.env.ZHIPU_API_KEY;
 delete process.env.POOL_TOKEN;
 delete process.env.DSH_WITNESS_KEY;
 delete process.env.GITHUB_TOKEN;
+// #273：注册表回退让「没有凭证就 skipped」在本机不可达（POOL_TOKEN/TOKENPLUS_API_KEY 都在
+// HKCU\Environment）——测试隔离钩子置位后 readRegCredential 恒返回空串。
+process.env.DSH_TEST_NO_REG_CRED = '1';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,6 +24,7 @@ import {
   buildReviewPrompt,
   formatSemantic,
   readCredential,
+  readRegCredential,
   reviewSemantically,
   aggregateReviewers,
   reviewWithPanel,
@@ -124,6 +128,26 @@ test('凭证文件按 refs 里的键名取值', () => {
   writeFileSync(file, `refs:\n  OTHER: x\n  ${key}: fake-value-for-test\n  LAST: y\n`);
   assert.equal(readCredential(file), 'fake-value-for-test');
   assert.equal(readCredential(path.join(dir, 'missing.yaml')), '');
+});
+
+// #273：注册表第三来源。本机 HKCU\Environment 里有 TOKENPLUS_API_KEY（机器级凭据，
+// 进程 env 与 .credentials.yaml 都读不到）。reg query 只取名字行，值不进日志。
+test('注册表凭据回退：存在的键取到值，不存在的键返回空串', () => {
+  // 本测试需要真读注册表：临时关掉上面的隔离钩子，测完恢复。
+  const saved = process.env.DSH_TEST_NO_REG_CRED;
+  delete process.env.DSH_TEST_NO_REG_CRED;
+  try {
+    // 机器级凭据真值存在与否由本机环境决定；断言「能读到注册表且格式正确」，
+    // 而不是把值写死进测试（值会轮换）。
+    const got = readRegCredential('TOKENPLUS_API_KEY');
+    if (got) {
+      assert.ok(!got.includes('\n'), '值不应带换行');
+      assert.ok(!/^['"]|['"]$/.test(got), '值不应带引号');
+    }
+    assert.equal(readRegCredential('NO_SUCH_KEY_XYZ_273'), '');
+  } finally {
+    if (saved !== undefined) process.env.DSH_TEST_NO_REG_CRED = saved;
+  }
 });
 
 test('评审团聚合：任一模型 block 就是 block（保守）', () => {

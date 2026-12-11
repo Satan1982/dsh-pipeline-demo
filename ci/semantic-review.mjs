@@ -13,7 +13,7 @@
  *   warn  —— 其余可疑但不影响验收的（命名、性能、可读性）。
  * 评审模型挂掉（超时/网络/配额）不算 block，返回 skipped，由调用方决定是否放行。
  */
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 
@@ -180,6 +180,23 @@ export function readCredential(file) {
   return readCredentialKey(CRED_KEY, file);
 }
 
+// 注册表第三来源（与 ci/dispatch.mjs 的 readRegCredential 对齐，2026-12-11 #273）：
+// TOKENPLUS_API_KEY 这类机器级凭据存在 HKCU\Environment，进程 env 和
+// DSH_CREDENTIALS 文件都没有——不补这层，评审层对 tokenplus 路由一律 fail-closed。
+// reg query 只取名字行，不打印值；值直接进 fetch header，不落日志。
+// DSH_TEST_NO_REG_CRED=1 是测试隔离钩子：本机注册表里 POOL_TOKEN/TOKENPLUS_API_KEY 都在，
+// 「没有凭证就 skipped」的路径在本机不可达——测试置位后 readRegCredential 恒返回空串。
+export function readRegCredential(name) {
+  if (process.env.DSH_TEST_NO_REG_CRED) return '';
+  try {
+    const out = execFileSync('reg', ['query', 'HKCU\\Environment', '/v', name], { encoding: 'utf8', timeout: 5000 });
+    const m = out.match(new RegExp(`^\\s*${name}\\s+REG_\\w+\\s+(.+)$`, 'm'));
+    return m ? m[1].trim().replace(/^['"]|['"]$/g, '') : '';
+  } catch {
+    return '';
+  }
+}
+
 async function callModel({ prompt, credential, model, endpoint, timeoutMs }) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -233,7 +250,7 @@ export async function reviewSemantically({
 } = {}) {
   const route = routeFor(model);
   const useEndpoint = endpoint || process.env.DSH_REVIEW_ENDPOINT || route.endpoint;
-  const useCredential = credential || process.env[route.cred] || readCredentialKey(route.cred);
+  const useCredential = credential || process.env[route.cred] || readCredentialKey(route.cred) || readRegCredential(route.cred);
   const prompt = buildReviewPrompt({ issueNumber, title, goal, acceptance, constraints, diffText, files, acceptanceNote });
 
   // 测试钩子：直接读一个 JSON 文件当作模型输出，用来端到端验证 block 路径（不花钱、可复现）。
