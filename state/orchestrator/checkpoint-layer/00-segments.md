@@ -25,6 +25,13 @@
 - slug 拒 Windows 保留名；内容行拒 ### 开头（节注入）；--exit 整数校验；parseArgs 不吞值；main 守卫 realpath 对齐
 - 测试 11→16 全过；verify PASS（--bless 同 PR）；评测 ALL_PASS 两次一致；GitHub verify check success；Gitee 镜像同步；witness backfill 已签
 
+## doc-drift 段（10:10，issue #265，commit 待 land）
+
+- 立项翻案：主代理探针判「断言密度低不立项」→ reviewer-glm-drift 实测 manual.md 25 处命令断言、repo-map.md 行数断言已漂 +69 无人察觉 → BUILD
+- `ci/doc-drift.mjs`（113 行）：LINES_RE 行数断言（wc -l 口径，间隙允许一个收尾反引号——散文 `file`（N 行））＋CMD_RE 命令调用（带 --help 的跑 --help 断言 flag）；REPORT_RE 排除带日期报告；resolveRepoFile 多基准（''/ci/scripts/docs）
+- 探针首跑抓 repo-map.md 三处真实漂移（3115→3184/473→476/653→670，已修）；假阳性两处已修（散文反引号错安、docs 基准缺失）
+- 9 测试全过；verify PASS（--bless）；eval-21 新增；witness backfill 随 land
+
 ## 命令池（只许取自本台账 acceptance，禁现场生成）
 
 - `node --test ci/checkpoint.test.mjs`
