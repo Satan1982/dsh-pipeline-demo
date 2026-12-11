@@ -41,6 +41,13 @@
 - 三评测任务（纯回归守卫，代码已存在）：eval-22 权限档矩阵（permission-policy 26 测试）、eval-23 witness 链分段（witness-cli verify-segment/gaps）、eval-24 dispatch 单实例守卫冒烟（--dry-run，实测常驻调度器存在直接退出 exit 0）
 - 三条验收命令实测 exit 0；任务集 19→22；verify PASS + 评测两遍一致
 
+## land.sh witness 自动补签段（11:00，issue #267）
+
+- 根因：补签原来在推送后，3/5 验签要求 HEAD 先被覆盖——顺序倒置导致拒推；一天 eval-13 红三次同一根因
+- 修复链（5 笔 follow-up）：补签移到提交后（BASE_PRE=提交前 main）→ 注册 dispatch-ed25519 公钥进 governance/keys（链 key_id 与 keyring dispatch-20261108 同钥不同 id）→ WITNESS_KEY 只内联两步（全局导出污染 verify.sh 链状态敏感测试 fail=2）→ witness-cli skipped const→let（重复回填 TypeError 崩，幂等路径补回归测试）→ bless 基线
+- 冒烟实测：门禁 fail 0、提交后 LOG ✓ 已签、3/5 VERDICT: PASS；推送被 github.com:443 网络阻断（api.github.com 可达，非脚本问题）
+- eval-25 收录（幂等守卫）；评测两遍一致 ALL_PASS（102549→…→105910 三连稳）
+
 ## 命令池（只许取自本台账 acceptance，禁现场生成）
 
 - `node --test ci/checkpoint.test.mjs`
@@ -48,7 +55,15 @@
 - `bash scripts/verify.sh`
 - `bash scripts/verify.sh --bless`（seg-4：新增测试须同 PR bless 基线）
 - `gh issue view 264 --json state -q .state`
+- `node ci/doc-drift.mjs`（#265 每日 job 探针）
+- `DSH_WITNESS_KEY=<私钥> node ci/trust/witness-cli.mjs backfill --from <base> --to HEAD`（#267 补签）
+- `node ci/trust/verify.mjs --chain .logs/witness.jsonl --repo . --land <base> --keys governance/keys`（#267 推送前验签）
 
 ## 教训（本任务起手读，无则空）
 
-无（本 slug 首任务）。
+- witness 补签必须在「提交后、推送前」：顺序倒置 = 3/5 验签拒推（#267 一天三踩）
+- witness 链 key_id 与 governance/keys 的 key_id 可以不同（同钥不同 id）——按 key_id 解析会 unknown-key，注册公钥时两处都要对齐
+- 全局导出 DSH_WITNESS_KEY 会污染 verify.sh 里链状态敏感测试（拿真密钥走错分支 fail=2）——只内联传
+- backfill 幂等路径（已覆盖跳过）曾因 `const skipped++` 直接 TypeError——跳过分支也要有测试
+- github.com:443 偶发不可达（api.github.com 可达）——推送失败先查网络再查脚本
+- eval 任务文件格式必须 `- 验收命令: \`…\``（YAML 行），bash 代码块 CMD_RE 抽不到 → exit 127
