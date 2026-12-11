@@ -12,8 +12,8 @@ dsh-pipeline-demo/
 ├── .github/workflows/         # ci.yml（PR 门禁）+ release.yml（v* tag 发版）
 ├── .githooks/                 # worktree core.hooksPath 指向它，commit 时跑机械评审
 ├── ci/                        # 调度器与门禁全家桶（~90 文件，每模块带 *.test.mjs）
-│   ├── dispatch.mjs           # 常驻调度器主循环（3115 行）
-│   ├── semantic-review.mjs    # 语义评审团（473 行）
+│   ├── dispatch.mjs           # 常驻调度器主循环（3184 行）
+│   ├── semantic-review.mjs    # 语义评审团（476 行）
 │   ├── review.mjs             # 机械规则评审（只看 diff 形状）
 │   ├── event.mjs              # 事件落盘 + ALERT.md 停机单原子写
 │   ├── plan.mjs               # 规格 → 任务批量建单（--graph/--dry/--create）
@@ -35,7 +35,7 @@ dsh-pipeline-demo/
 │   └── test-baseline.txt / assert-baseline.txt   # 强制基线（只增不降）
 ├── src/                       # 生产代码 + colocated *.test.js（零运行时依赖）
 ├── docs/
-│   ├── dispatch.md            # 调度器机制全解（653 行，评审团/指纹库/设计院层）
+│   ├── dispatch.md            # 调度器机制全解（670 行，评审团/指纹库/设计院层）
 │   ├── architecture.md        # 流水线全景（人写 issue → 机器人写码 → 三道门禁 → PR）
 │   ├── manual.md              # 人工操作手册
 │   ├── specs/                 # 规格层：_template/（模板，含 constitution.md）+ ledger/（现成样例，含宪法样例）
