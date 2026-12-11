@@ -44,8 +44,6 @@ echo "== 1/5 门禁 =="
 bash scripts/verify.sh
 
 echo "== 2/5 提交 =="
-# 提交前基线：提交后立即用它补签 witness（3/5 验签要求 HEAD 已被覆盖）
-BASE_PRE=$("$GIT" rev-parse main)
 # 只暂存「已跟踪文件」的改动。原来是 `git add -A`：任何自动生成的产物（成本报表、尝试日志
 # 之外的临时脚本）都会被顺手卷进下一次提交，2026-10-28 实测一个 95 行的报表噪声就是这样进仓库的。
 # 未跟踪的新文件需要明确放行：DSH_LAND_ALL=1（或先自己 `git add <文件>`）。
@@ -76,11 +74,16 @@ if [ "${DSH_LAND_PUSH:-1}" = "0" ]; then
 fi
 
 # witness 补签（幂等，无条件跑）：3/5 验签要求 HEAD 被 witness 覆盖。
-# 不只挂在提交分支上——「跑 land.sh 前已手工提交」的常见路径（本脚本常被单独调用）
-# 同样需要补签，挂在提交分支里会被「没有待提交的改动」整段跳过（#267 实测踩到）。
+# 范围取「远端基线..HEAD」而不是「提交前 main..HEAD」——land.sh 常被单独调用
+# （提交已在脚本外完成），那时 main==HEAD，BASE_PRE 口径范围恒空、什么都签不到
+# （#267 实测踩到两次）；已覆盖提交 backfill 自己跳过，幂等无害。
+BASE=${DSH_LAND_BASE:-origin/main}
+if ! "$GIT" rev-parse --verify -q "$BASE" >/dev/null; then
+  BASE=main
+fi
 if [ -f ci/trust/witness-cli.mjs ]; then
   DSH_WITNESS_KEY="$WITNESS_KEY" \
-    node ci/trust/witness-cli.mjs backfill --from "$BASE_PRE" --to HEAD || \
+    node ci/trust/witness-cli.mjs backfill --from "$BASE" --to HEAD || \
     echo "witness 补签失败（继续，但 3/5 验签会拒绝推送）" >&2
 fi
 
@@ -91,10 +94,6 @@ VERIFY=ci/trust/verify.mjs
 if [ ! -f "$VERIFY" ]; then
   echo "缺少 $VERIFY：无法验签，拒绝推送" >&2
   exit 2
-fi
-BASE=${DSH_LAND_BASE:-origin/main}
-if ! "$GIT" rev-parse --verify -q "$BASE" >/dev/null; then
-  BASE=main
 fi
 CHAIN=${DSH_WITNESS_FILE:-.logs/witness.jsonl}
 # docs/89 §六-1：governance/keys 存在时强制 ed25519 验签（未签名/撤销 key 都拒）。
