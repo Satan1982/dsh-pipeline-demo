@@ -39,7 +39,6 @@
 1 0813743c49625a68 assert.equal(SCRIPT.includes("auto) export DSH_PERMISSION_MODE=\"workspace-write\""), true, 'auto 应映射为 workspace-write');
 1 086792f86f1127ca assert.equal(summarize([{ result: 'warn' }, { result: 'fail' }]), 'fail');
 1 08f7ff1da03cd7f8 assert.equal(readFileSync(file, 'utf8'), original, '跑完必须还原文件');
-1 093e6ad184539a9b assert.equal(existsSync(path.join(ROOT, 'ci', 'headless-local.yml')), false, '本地路由文件应已删除');
 1 095659269aace4ba assert.match(formatRepoDrift(res), /creds-copy\.json/);
 1 09b835516d59744d assert.equal(days[0].last.ok, 30);
 1 09ea38f748f6cdff assert.match(summary.verdict, /n=3 < 36/);
@@ -137,6 +136,7 @@
 1 1a4310201679f9ed assert.equal(finalText([ev({ type: 'text', text: 'a' }), ev({ type: 'text', text: 'b' })].join('\n')), 'ab');
 1 1a6b7e16abfa4bd0 assert.match(parseRepos([]).errors[0], /空/);
 1 1a728c59c8143b07 assert.equal(add(2, 3), 5);
+1 1a87c9658e567e62 assert.equal(DISPATCH.includes(needle), false, `仍残留旧本地路由：${needle}`);
 1 1a8b0ec3841c5013 assert.equal(res.status, 401);
 1 1ac79781a2ab86d3 assert.equal(sumRange(1, 5), 15);
 2 1b2309d38f6d1534 assert.equal(docsRun, EXIT_OK);
@@ -187,6 +187,7 @@
 1 22c2a6bc5b9798e1 assert.equal(s.ratePct, null);
 1 2340069db7685fe4 assert.equal(DISPATCH.includes('const ENV_RETRY_MAX = envLimit('), true, '环境上限要用消毒后的解析（NaN/负数不该变成 0 次）');
 1 2347fa3db1a71b7a assert.equal(days[0].count, 3);
+1 235cca3bbeac5fe7 assert.equal(DISPATCH.includes('strataUp'), true, 'Strata 探活函数应存在');
 1 237c1835d29ae74c assert.equal(checkEvidence({ declared: 'pass', code: 1, out: 'VERDICT: PASS' }).result, 'fail');
 1 2388e6885a9c08c4 assert.equal(r.status, 204);
 1 238a814b71b72378 assert.equal(att.witness.gate_bytes_sha256, gateBytes);
@@ -244,6 +245,7 @@
 1 2e348edad02c362d assert.equal(isDue(e, T0 + 4 * MIN), false);
 1 2e554e9134116eb1 assert.match(v.why, /云端可用/);
 1 2f121b96683ee14d assert.ok(r.findings.some((f) => f.rule === 'dependency-added'));
+1 2f2261d12a335a71 assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '主档模型应为 Qwen4');
 1 2f4d9dff94e1c0bb assert.equal(summary.pass3, 1);
 1 2f871cef9defb25b assert.equal(isFreePoolDown('dsh: QUOTA: 429: {"message":"insufficient balance"}'), true);
 1 2f87fa8c7da5b573 assert.equal(spend.unmetered, 2);
@@ -292,6 +294,7 @@
 1 3727498dc1306671 assert.equal(DISPATCH.includes('RATE_LIMIT_RETRIES.delete(n);'), true, '成功后要清限流计数');
 1 37290910fd18ffe6 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: ' NEVER ' }), 'never');
 1 376348f75c810f4e assert.equal(UNKNOWN_RATE_WINDOW, 100);
+1 377a74ef863b9c2c assert.equal(DISPATCH.includes('LEMONADE'), true, 'LEMONADE 应仅在 SCRUB_ENV 清洗正则中');
 1 386168edf889aee3 assert.deepEqual(summarize([], '2025-01'), { income: 0, expense: 0, balance: 0 });
 1 3940250b0cec9530 assert.equal(reverseEachWord(''), '');
 1 39c12bc8378dc311 assert.equal(truncateWords('', 3), '');
@@ -509,6 +512,7 @@
 1 6107689f9c33d685 assert.throws(() => topoLevels(parseTasks(cyclic)), /依赖成环/);
 1 615c91b68d5d6b95 assert.equal(isFreePoolDown('no available model for this route'), true);
 1 61a9fd1f02fa9fbf assert.equal(gateLogName(229, 1), 'gate-issue-229-attempt-1.log');
+1 61acec6e8cb06d2e assert.equal(DISPATCH.indexOf('LEMONADE') === DISPATCH.indexOf('LEMONADE_HOME_API_KEY'), true, 'LEMONADE 唯一出现处应是凭据清洗');
 1 61cd639168f90d8f assert.equal(isTrustedLabeler([{ actor: { login: 'writer' } }, { actor: { login: 'stranger' } }], trusted).ok, false);
 2 61f5fe40e3ff5526 assert.equal(r.findings.length, 0);
 1 622e7f5bea9624a2 assert.equal(DISPATCH.includes('timedOut = true'), true, '超时要单独标记，不能混进环境失败');
@@ -681,6 +685,7 @@
 1 7febdb476a05a539 assert.equal(runtimeMode(mode), runtime, `runtimeMode(${mode}) 必须返回 ${runtime}`);
 1 8019b18031b32001 assert.deepEqual(entries.map((e) => e.repo), ['Satan1982/a', 'Satan1982/b']);
 1 8020d77882b3055d assert.equal(parsed.test, 'clamp');
+1 8055c8ad87eb96a7 assert.equal(existsSync(path.join(ROOT, 'ci', 'headless-local.yml')), false, '旧本地路由文件应已删除');
 1 806b1b623a711336 assert.equal(normalizeLane(''), 'high-risk');
 1 808c3ba1206c0d2f assert.equal(capitalizeWords('hello world'), 'Hello World');
 1 80a959ec1f571450 assert.equal(e.attempt, 1);
@@ -865,7 +870,6 @@
 1 a0f1d2bd56df4400 assert.equal(classifyConflicts(['scripts/baseline.txt']).kind, 'manual');
 1 a1065aed767ce161 assert.throws(() => truncateWords(123, 2), TypeError);
 1 a10c955b86b8c466 assert.equal(HIGH_RISK_LABEL, 'lane:high-risk');
-1 a13bf5d30a338fff assert.equal(SCRIPT.includes(needle), false, `入口仍残留本地路由：${needle}`);
 1 a13d91091b595d7e assert.match(r.error, /ECONNREFUSED/);
 1 a163cb88b3cc5399 assert.equal(soft.mutants, 1);
 2 a17636d41cc17dfc assert.notEqual(result.status, 0);
@@ -903,6 +907,7 @@
 1 a7f06db989a7e3c2 assert.equal(warn.blocked, false);
 1 a81518a32c8489db assert.equal(validateDone(null, n).ok, false);
 1 a8482f26780542fa assert.equal(maxOf(3, 9), 9);
+1 a8f39b85234c9286 assert.equal(DISPATCH.includes('STRATA_NOAUTH'), true, 'Strata 免 key 路由标记应存在');
 1 a914a8d4d1a2c680 assert.equal(covered.ok, true);
 1 a9329e88cab9f731 assert.equal(blockReason({ text: 'agent-exit-1', zeroTries: 3 }), '连续 3 次 0 token（模型没开始干活）');
 1 a9394d7e45aae721 assert.equal(s.ok, false);
@@ -1043,6 +1048,7 @@
 1 bf76e5ba6adfebc6 assert.match(d.detail, /RangeError/);
 1 bf8f08d708b8a7d1 assert.equal(DISPATCH.includes('spawnError: true'), true, 'run() 要在 spawn 失败时打标记');
 1 c0048270b8c3b4e0 assert.equal(freePoolDecision({ text: '独立门禁未通过：tests 193 < 194', zeroTries: 0, usePaid: false, enabled: true }), 'none');
+1 c0877a49545f4211 assert.equal(DISPATCH.includes('13305'), true, '主档应指向 Strata 13305');
 1 c0a5820bf520e919 assert.equal(freePoolDecision({ text: 'agent-exit-1', zeroTries: 2, zeroLimit: 2, usePaid: false, enabled: true }), 'block');
 1 c0e603a580d18308 assert.ok(findings.every((f) => f.actual === '文件不存在'));
 1 c12c2eff1c5d4c78 assert.equal(d.entry.probes, 1);
@@ -1201,6 +1207,7 @@
 1 daf4c51ab9ef6c7d assert.match(text, /^# exit: 0$/m);
 1 db0f4120c0c168c3 assert.match(r.err, /slug/u);
 1 db92ba39c0750391 assert.equal(minOf(5, 5), 5);
+1 db94cd88c16bfc86 assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata patch 生成函数应存在');
 1 dc15c1724a51fe51 assert.deepEqual(auditWorktrees({}), []);
 1 dc20b1d3e7b932ec assert.equal(ok.problem, null);
 1 dccbf7a88f36bc66 assert.equal(s.n, 4);
@@ -1270,7 +1277,6 @@
 1 eaf97fdbe77de7b6 assert.equal(calls, 0, '非 strict 不许跑测试（成本为 0）');
 1 eb18ca6519584e14 assert.deepEqual(poolCounts({}), { ok: 0, stale: 0, suspect: 0, unknown: 0, down: 0, other: 0, total: 0 });
 1 eb385586462ab0fd assert.equal(headlessKind('boom', '', 137), 'agent-exit-137');
-1 eb55eb20d7ba32d4 assert.equal(DISPATCH.includes('13305'), false, 'dispatch 仍残留本地端口');
 1 eb80d76d1aae398d assert.equal(divide(10, 2), 5);
 1 ebadaf62586e3f7d assert.ok(payload.description && payload.description.length > 0);
 1 ebc909946ec9d173 assert.ok(sig.length <= 600);

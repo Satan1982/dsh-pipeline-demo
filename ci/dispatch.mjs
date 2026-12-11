@@ -149,6 +149,8 @@ function parsePatchRoute(file) {
     baseURL: one(/^\s*baseURL:\s*(\S+)\s*$/m),
     apiKeyEnv: one(/^\s*apiKeyEnv:\s*(\S+)\s*$/m),
     model: one(/^\s*model:\s*(\S+)\s*$/m),
+    // Strata 本地档无需 key（13305 api_key=false）：apiKeyEnv=STRATA_NOAUTH 时跳过凭据检查。
+    noAuth: /apiKeyEnv:\s*STRATA_NOAUTH/.test(text),
   };
 }
 
@@ -168,7 +170,8 @@ async function startTaskProxy(kind, tag) {
     why = '路由缺 baseURL/apiKeyEnv';
     return { why };
   }
-  const upstreamKey = readCredential(route.apiKeyEnv);
+  // Strata 本地档（noAuth）不需要上游 key；其余路由缺凭据即 fail-closed。
+  const upstreamKey = route.noAuth ? 'strata-local-noauth' : readCredential(route.apiKeyEnv);
   if (!upstreamKey) {
     log(`${tag} ⚠ 代理：没有 ${route.apiKeyEnv} 凭据（$DSH_CREDENTIALS 或环境变量），回退 fail-closed`);
     why = `没有 ${route.apiKeyEnv} 凭据`;
@@ -188,6 +191,67 @@ async function startTaskProxy(kind, tag) {
   writeFileSync(patchFile, text);
   log(`${tag} 代理已起：${proxy.baseURL} → ${route.baseURL}（${route.model || kind}）`);
   return { ...proxy, patchFile, why: '' };
+}
+
+function writeStrataPatch() {
+  // 2026-12-11 用户裁决：免费池不稳定（#270 冒烟三 attempt 全 TRANSPORT 中断），
+  // 主档改指 Strata 本地 Qwen4（13305，无需 key、256K ctx、实测在线）。
+  // 免费池降级为备档：Strata 探活失败时才走 writeStrongPatch。
+  const file = path.join(LOG_DIR, 'headless-model-strata.generated.yml');
+  const yml = [
+    '# 调度器启动时按 Strata 健康探测生成，不要手改。',
+    '- id: llm-pi-ai',
+    '  name: "@deepseek-ai/dsh-llm-pi-ai"',
+    '  config:',
+    '    providers:',
+    '      dsh-strata:',
+    '        displayName: Strata 本地 Qwen4（主档）',
+    '        apiKeyEnv: STRATA_NOAUTH',
+    '        api: openai-completions',
+    '        baseURL: http://127.0.0.1:13305/v1',
+    '        models:',
+    '          - id: qwen4-35b-a3b-ud-q4_k_xl',
+    '            name: Qwen4 35B-A3B（本地主档）',
+    // 13305 /health 实测 max_context=262144；声明与实测一致，不虚高。
+    '            contextWindow: 262144',
+    '            maxTokens: 8192',
+    '            input:',
+    '              - text',
+    '              - image',
+    '        retryPolicy:',
+    '          mode: normal',
+    '          maxRetries: 4',
+    '          retryableCodes:',
+    '            - EMPTY_RESPONSE',
+    '            - MALFORMED_RESPONSE',
+    '            - QUOTA',
+    '            - RATE_LIMIT',
+    '            - SERVER',
+    // compactionThreshold：沿用 2026-12-06 阈值扫描结论（85% 档最优）。
+    '- id: dsh-compaction-basic',
+    '  name: "@deepseek-ai/dsh-compaction-basic"',
+    '  config:',
+    '    thresholdRatio: 0.85',
+    '- id: agent-default-model',
+    '  config:',
+    '    provider: dsh-strata',
+    '    model: qwen4-35b-a3b-ud-q4_k_xl',
+  ].join(NL) + NL;
+  if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
+  writeFileSync(file, yml);
+  return file;
+}
+
+// Strata 探活：/health 返回 status ok 且 model loaded 才算在线（2 秒超时，不阻塞调度）。
+async function strataUp() {
+  try {
+    const r = await fetch('http://127.0.0.1:13305/health', { signal: AbortSignal.timeout(2000) });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return j?.status === 'ok' && j?.loaded === true;
+  } catch {
+    return false;
+  }
 }
 
 function writeStrongPatch(model) {
@@ -246,11 +310,18 @@ function writeStrongPatch(model) {
   return file;
 }
 
-function prepareStrongPatch() {
+async function prepareStrongPatch() {
   if (process.env.DSH_HEADLESS_STRONG_PATCH) return STRONG_PATCH;
   try {
+    // 主档 Strata（本地 Qwen4）在线就用它；探活失败才回退免费池（2026-12-11 用户裁决）。
+    if (await strataUp()) {
+      STRONG_PATCH = writeStrataPatch();
+      log(`[strong-patch] 主档=Strata 本地 Qwen4（13305）`);
+      return STRONG_PATCH;
+    }
     const model = pickFreeModels(registryStats(), FREE_STRONG_MODELS, 1)[0];
     if (model) STRONG_PATCH = writeStrongPatch(model);
+    else log('[strong-patch] Strata 离线且免费池无模型，沿用默认 patch 文件');
   } catch { /* 读不到免费池就用默认 patch 文件 */ }
   return STRONG_PATCH;
 }
@@ -2171,7 +2242,8 @@ async function pollOnce() {
   if (PAUSE_CLAIM && !FORCE_ISSUE) return 0;
   // 免费池的状态会变（模型下架 / 额度用尽）：每轮都试着刷一次强档 patch，
   // registryStats 自带 TTL（DSH_STATS_TTL_MS，默认 10 分钟），所以只有过期时才会真跑 fm.py。
-  prepareStrongPatch();
+  // Strata 探活失败才回退免费池（2026-12-11 主档裁决）。
+  await prepareStrongPatch();
   const spent = todaySpendCny();
   if (spent >= DAY_MAX_CNY) {
     log(`今日估算花费 ${formatCny(spent)} 已达上限 ${formatCny(DAY_MAX_CNY)}，今天不再领取新任务（DSH_DAY_MAX_CNY 可调）`);
@@ -3174,7 +3246,7 @@ async function main() {
   log(`调度器启动 repo=${REPO} mode=${ONCE ? 'once' : 'serve'} dry=${DRY} maxAttempts=${MAX_ATTEMPTS} code=${codeSha}@${codeAt}Z pid=${process.pid}`);
   // 标签要先存在，否则后面所有「打标签」都是静默无效的。放在轮询之前、只跑一次。
   try { await ensureLabels(); } catch (e) { log(`[labels] 补齐出错：${e.message}`); }
-  prepareStrongPatch();
+  await prepareStrongPatch();
   const pruned = pruneLogs();
   try {
     const archivedSessions = await pruneDeadSessions();

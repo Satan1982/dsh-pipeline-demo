@@ -12,8 +12,8 @@
 
 | 顺位 | 用谁 | 触发条件 | 成本 |
 |---|---|---|---|
-| 1 | 云端免费池（`fm.py pick` 实时选：modelscope / 硅基流动 / 智谱 / OVH） | 默认 | ¥0 |
-| 2 | 本地档**已停用**（2026-11-08 用户裁决 v3：默认本地路由彻底移除，`ci/headless-local.yml` 已删，headless 缺显式 patch 即拒跑）。13305 上的 strata Qwen4 服务仍在，仅显式 `DSH_HEADLESS_PATCH` 指向它时才用 | 免费池全挂或断网 | ¥0 |
+| 1 | **Strata 本地 Qwen4**（13305，无需 key；调度器启动时探活，`writeStrataPatch` 生成 patch） | 默认主档（2026-12-11 用户裁决：免费池不稳定，#270 冒烟三 attempt 全 TRANSPORT） | ¥0 |
+| 2 | 云端免费池（`fm.py pick` 实时选：modelscope / 硅基流动 / 智谱 / OVH） | Strata 探活失败时的备档（`writeStrongPatch`） | ¥0 |
 | 3 | 付费 a 档：DSH 设置里的 `deepseek-flash` | 免费不可用 / 需并发 / 免费额度耗尽 / 工单显式 `model:paid` | 输入 1、输出 4 元/百万（高峰 ×2） |
 | 4 | 付费 b 档：设置里其他 provider（智谱 / 硅基流动 / DeepSeek） | 只有 a 档也不可用时 | 按各家价目 |
 
