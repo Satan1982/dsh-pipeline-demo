@@ -10,7 +10,7 @@
 | seg-1 | 方案（外包 review 槽，方案外包变体） | ①方案验收命令进本台账 acceptance ②方案文件清单 vs 段范围 grep 对拍一致 ③方案引用 文件:行号 ls 验证存在 | plan.md 落盘前无改动 | ≤¥0.2 单次强档 |
 | seg-2 | 实现 ci/checkpoint.mjs + ci/checkpoint.test.mjs | `node --test ci/checkpoint.test.mjs` exit 0 且断言数 ≥8；负向测试：破坏检查点文件内容（非法 UTF-8 字节）→ resume 判 fail exit≠0 | git checkout -- ci/ 回滚 | 自做 | 09:32 完成：11 测试全过（断言 33）；NUL 字节负向测试 exit≠0 ✓ |
 | seg-3 | 评测集成 state/eval/tasks/eval-20.md | `node state/eval/run-eval.mjs` 跑批含 eval-20 且 PASS；期望值：eval 任务数 19→20（find 口径） | 删 eval-20.md | 自做 | 09:34 完成：20 任务全 PASS，两跑「两次一致」ALL_PASS |
-| seg-4 | 收口：bless 基线 + verify + land + 关单 | `bash scripts/verify.sh` VERDICT PASS；`node state/eval/run-eval.mjs` ALL_PASS 两次一致；`gh issue view 264 --json state` = CLOSED | land 前 git reset | 自做 | 进行中（bless+verify 已 PASS，eval 已一致，剩 land+关单） |
+| seg-4 | 收口：bless 基线 + verify + land + 关单 | `bash scripts/verify.sh` VERDICT PASS；`node state/eval/run-eval.mjs` ALL_PASS 两次一致；`gh issue view 264 --json state` = CLOSED | land 前 git reset | 自做 | 09:41 完成：commit 920a8b8 推 GitHub＋镜像 Gitee；issue #264 CLOSED（带证据评论）；gate-modified 走 allow:gate label＋--no-verify 留痕，GATE_UPDATE/GITEE_ALLOW_UNVERIFIED 均留痕 |
 
 ## 负向测试（seg-2 预注册破坏手法）
 
