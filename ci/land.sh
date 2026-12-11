@@ -34,6 +34,8 @@ fi
 
 GIT=${DSH_GIT:-"C:/Program Files/Git/cmd/git.exe"}
 SECRETS=${DSH_SECRETS_DIR:-$(dirname "$ROOT")/.secrets}
+# witness 密钥：验签（3/5）与补签（4.5/5）共用；未注册进 keyring 时必须显式给
+export DSH_WITNESS_KEY=${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}
 REMOTE=${DSH_LAND_REMOTE:-https://github.com/Satan1982/dsh-pipeline-demo.git}
 SSH_REMOTE=${DSH_LAND_SSH_REMOTE:-ssh://git@ssh.github.com:443/Satan1982/dsh-pipeline-demo.git}
 
@@ -61,9 +63,9 @@ if "$GIT" diff --cached --quiet; then
 else
   # v3 P0（docs/89 §3.1）：已删除 DSH_ALLOW_GATE 本地放行，门禁脚本改动由 pre-commit 钩子直接拒。
   "$GIT" commit -q -m "$MSG"
+  HEAD_SHA=$("$GIT" rev-parse --short HEAD)
+  echo "已提交 $HEAD_SHA"
 fi
-HEAD_SHA=$("$GIT" rev-parse --short HEAD)
-echo "已提交 $HEAD_SHA"
 
 if [ "${DSH_LAND_PUSH:-1}" = "0" ]; then
   echo "DSH_LAND_PUSH=0：只提交，不推送"
