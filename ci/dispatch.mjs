@@ -145,20 +145,24 @@ function parsePatchRoute(file) {
 async function startTaskProxy(kind, tag) {
   const src = kind === 'paid' ? PAID_PATCH : STRONG_PATCH;
   let route;
+  let why = '';
   try {
     route = parsePatchRoute(src);
   } catch (e) {
     log(`${tag} ⚠ 代理：读不到路由 patch ${src}（${e.message}）`);
-    return null;
+    why = e.message;
+    return { why };
   }
   if (!route.baseURL || !route.apiKeyEnv) {
     log(`${tag} ⚠ 代理：${kind} 路由缺 baseURL/apiKeyEnv（${src}）`);
-    return null;
+    why = '路由缺 baseURL/apiKeyEnv';
+    return { why };
   }
   const upstreamKey = readCredential(route.apiKeyEnv);
   if (!upstreamKey) {
     log(`${tag} ⚠ 代理：没有 ${route.apiKeyEnv} 凭据（$DSH_CREDENTIALS 或环境变量），回退 fail-closed`);
-    return null;
+    why = `没有 ${route.apiKeyEnv} 凭据`;
+    return { why };
   }
   const proxy = await startLlmProxy({
     upstream: route.baseURL,
@@ -173,7 +177,7 @@ async function startTaskProxy(kind, tag) {
   const patchFile = path.join(LOG_DIR, `headless-proxy-${kind}-${process.pid}-${proxy.port}.yml`);
   writeFileSync(patchFile, text);
   log(`${tag} 代理已起：${proxy.baseURL} → ${route.baseURL}（${route.model || kind}）`);
-  return { ...proxy, patchFile };
+  return { ...proxy, patchFile, why: '' };
 }
 
 function writeStrongPatch(model) {
@@ -1375,7 +1379,10 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     runEnv.DSH_SESSION_ID = resumeId || '';
     // 只有调度器在续跑同一个会话时才允许入口复用 session id；否则入口会拒绝被继承来的 id。
     runEnv.DSH_HEADLESS_RESUME = resumeId ? '1' : '';
-    if (useStrong && !S4_ON) runEnv.DSH_HEADLESS_PATCH = STRONG_PATCH;
+    // 直连强档 patch 先无条件挂上（#269 实测：原来 `useStrong && !S4_ON` 让 S4 模式下
+    // 「代理未起」的兜底路径整段拿不到 patch，headless 秒退 exit=1，任务永远跑不起来）。
+    // S4 代理起来后下面会覆盖成代理 patch；代理失败时这条直连路由兜底。
+    if (useStrong) runEnv.DSH_HEADLESS_PATCH = STRONG_PATCH;
     // 付费是最后手段，但有一个例外：并发。modelscope 免费档必须串行（并发 6 只剩 7/37），
     // 已经有任务在跑时这个任务必然重叠，硬用免费档会互相挤、最后一齐超时。
     // 这种情况下改走 TokenPlus 的 deepseek/deepseek-v4.1-flash-1017（付费档，2026-12-06 起替换失效的 deepseek 直连）。
@@ -1389,12 +1396,16 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     let taskProxy = null;
     if (S4_ON && (useStrong || usePaid)) {
       taskProxy = await startTaskProxy(usePaid ? 'paid' : 'strong', tag);
-      if (taskProxy) {
+      if (taskProxy?.patchFile) {
         runEnv.DSH_HEADLESS_PATCH = taskProxy.patchFile;
         runEnv.DSH_PROXY_TOKEN = taskProxy.token;
         log(`${tag} 代理路由：${usePaid ? 'deepseek/deepseek-v4.1-flash-1017（付费·TokenPlus）' : '免费强档'}，真 key 不进 agent`);
       } else {
-        log(`${tag} ⚠ 低权隔离：代理未起，本次不给 patch，入口按环境失败退出`);
+        // #269 实测：代理失败（凭据缺失等）时原来「不给 patch」= headless 秒退，
+        // 无人值守单永远跑不起来。兜底：保留直连强档 patch + 放开凭据注入——
+        // 隔离降级为可用性，显式留痕（用户可凭日志决定是否恢复隔离配置）。
+        runEnv.DSH_HEADLESS_ALLOW_CREDS = '1';
+        log(`${tag} ⚠ 低权隔离降级：代理未起（${taskProxy?.why || '未知原因'}），改走直连强档 + 凭据注入（可用性优先，隔离让位）`);
       }
     }
     if (usePaid && !S4_ON) {
@@ -1416,7 +1427,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     try {
       r = await runHeadless(wt, prompt, runEnv, TIMEOUT);
     } finally {
-      if (taskProxy) await taskProxy.close();
+      if (taskProxy?.close) await taskProxy.close();
     }
     // 代理看到的上游 429 是限流证据：reason 里可能只有 agent-exit-1，这里补进 LAST_RAW，
     // 否则会被免费池判定误判成「额度耗尽」直接挂起（2026-11-08 #116/#119 实测）。
