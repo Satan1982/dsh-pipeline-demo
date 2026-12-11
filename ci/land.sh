@@ -68,17 +68,20 @@ else
   "$GIT" commit -q -m "$MSG"
   HEAD_SHA=$("$GIT" rev-parse --short HEAD)
   echo "已提交 $HEAD_SHA"
-  # 提交后立刻补签（3/5 验签要求 HEAD 被 witness 覆盖；eval-13 的前置）
-  if [ -f ci/trust/witness-cli.mjs ]; then
-    DSH_WITNESS_KEY="$WITNESS_KEY" \
-      node ci/trust/witness-cli.mjs backfill --from "$BASE_PRE" --to HEAD || \
-      echo "witness 补签失败（继续，但 3/5 验签会拒绝推送）" >&2
-  fi
 fi
 
 if [ "${DSH_LAND_PUSH:-1}" = "0" ]; then
   echo "DSH_LAND_PUSH=0：只提交，不推送"
   exit 0
+fi
+
+# witness 补签（幂等，无条件跑）：3/5 验签要求 HEAD 被 witness 覆盖。
+# 不只挂在提交分支上——「跑 land.sh 前已手工提交」的常见路径（本脚本常被单独调用）
+# 同样需要补签，挂在提交分支里会被「没有待提交的改动」整段跳过（#267 实测踩到）。
+if [ -f ci/trust/witness-cli.mjs ]; then
+  DSH_WITNESS_KEY="$WITNESS_KEY" \
+    node ci/trust/witness-cli.mjs backfill --from "$BASE_PRE" --to HEAD || \
+    echo "witness 补签失败（继续，但 3/5 验签会拒绝推送）" >&2
 fi
 
 echo "== 3/5 push 前验签 =="
