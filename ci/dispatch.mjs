@@ -93,6 +93,41 @@ function token() {
   if (!TOKEN_CACHE) TOKEN_CACHE = readFileSync(TOKEN_FILE, 'utf8').trim();
   return TOKEN_CACHE;
 }
+// 日志基础设施（#275）：必须整体留在模块最顶部——BASH 探测那行（下方 GIT 之前）在模块
+// 加载期就可能调用 log，log 又引用 LOG_DIR/LOG_FILE；任一枚举放后面，Linux CI 上
+// （候选路径全不存在 → 走 log 分支）就是 ReferenceError: Cannot access ... before initialization。
+// Windows 上 bash 存在掩盖了该路径，所以本地 verify.sh 全绿也测不出来——回归测试见
+// dispatch-load.test.mjs 的「声明顺序」静态断言。
+// 本地时间带日期：旧格式是 UTC 的 [HH:MM:SS]、不带日期，跨天翻日志会把昨天的行当成「刚才」。
+const REPO_DIR = REPO_DIR_RAW;
+// 计划任务里 stdout 无处可去，必须自己落盘，否则无人值守跑完什么都看不到。
+const LOG_DIR = process.env.DSH_LOG_DIR || path.join(REPO_DIR, '.logs');
+// 换行常量：本文件里避免在模板字符串中写转义（历史上被脚本改坏过两次）。
+const NL = String.fromCharCode(10);
+const LOG_FILE = path.join(LOG_DIR, 'dispatch.log');
+// 本地时间带日期：旧格式是 UTC 的 [HH:MM:SS]、不带日期，跨天翻日志会把昨天的行当成「刚才」。
+const stamp = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+// `--status` 声明了「只读」：它已经拿到锁就不会写、不调 API，但底层函数（比如
+// todaySpendCny）会顺手 log()，而 log 会建目录、append、甚至轮转覆盖 .log.1。
+// 只读命令期间把写盘那一半关掉，屏幕输出照旧。
+let LOG_READONLY = false;
+const log = (m) => {
+  const line = `[${stamp()}] ${m}`;
+  console.log(line);
+  if (LOG_READONLY) return;
+  try {
+    if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
+    if (existsSync(LOG_FILE) && statSync(LOG_FILE).size > 5 * 1024 * 1024) {
+      renameSync(LOG_FILE, `${LOG_FILE}.1`);
+    }
+    appendFileSync(LOG_FILE, `${line}\n`);
+  } catch { /* 日志失败不能影响主流程 */ }
+};
+
 const GIT = process.env.DSH_GIT || 'C:/Program Files/Git/cmd/git.exe';
 // 提交钩子隔离（P0-2b）：调度器以 Administrator 提交时，不能让 worktree 里 agent 可写的
 // .githooks（core.hooksPath 指向它）执行 Administrator 权限的脚本。这个目录不存在，git 视作无钩子；
@@ -110,7 +145,6 @@ const BASH_CANDIDATES = [
 const BASH = BASH_CANDIDATES.find((p) => existsSync(p)) ?? BASH_CANDIDATES[0];
 if (!existsSync(BASH)) log(`⚠ 找不到 bash（${BASH}）：headless 将无法启动，请设 DSH_BASH`);
 const ASKPASS = process.env.DSH_ASKPASS || path.join(SECRETS_DIR, 'askpass.sh');
-const REPO_DIR = REPO_DIR_RAW;
 const WT_ROOT = process.env.DSH_WORKTREES || path.join(path.dirname(REPO_DIR), '.worktrees');
 // 低权隔离开关：默认开（agent 以 dsh-agent 身份跑，见 docs/77 §8）；`DSH_S4_AGENT=0` 显式退回旧行为。
 // 隔离下 agent 拿不到 .secrets 里的任何 key，所以强模型/付费路由一律降级到仓内本地免费档。
@@ -559,11 +593,6 @@ const CHILD_PATH = [
   process.env.PATH,
 ].filter(Boolean).join(path.delimiter);
 
-// 计划任务里 stdout 无处可去，必须自己落盘，否则无人值守跑完什么都看不到。
-const LOG_DIR = process.env.DSH_LOG_DIR || path.join(REPO_DIR, '.logs');
-// 换行常量：本文件里避免在模板字符串中写转义（历史上被脚本改坏过两次）。
-const NL = String.fromCharCode(10);
-const LOG_FILE = path.join(LOG_DIR, 'dispatch.log');
 // v3 P1（docs/89 §3.1）：证据链单独一条 append-only JSONL，和运行日志分开——
 // 日志会轮转覆盖，证据不能（链一断，所有已签的 witness 就作废了）。
 const WITNESS_FILE = process.env.DSH_WITNESS_FILE || defaultChainFile(REPO_DIR);
@@ -577,29 +606,6 @@ const WITNESS_KEYS = WITNESS_SIGNING && existsSync(WITNESS_KEYRING_DIR) ? loadKe
 const LANE_STATS_FILE = defaultLaneStatsFile(REPO_DIR);
 // 进程启动时从落盘记录恢复样本；之后每张单追加一条。重启不清零（目标 ≤5% 才有意义）。
 const LANE_RECORDS = loadLaneStats(LANE_STATS_FILE);
-// 本地时间带日期：旧格式是 UTC 的 [HH:MM:SS]、不带日期，跨天翻日志会把昨天的行当成「刚才」。
-const stamp = () => {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
-// `--status` 声明了「只读」：它已经拿到锁就不会写、不调 API，但底层函数（比如
-// todaySpendCny）会顺手 log()，而 log 会建目录、append、甚至轮转覆盖 .log.1。
-// 只读命令期间把写盘那一半关掉，屏幕输出照旧。
-let LOG_READONLY = false;
-const log = (m) => {
-  const line = `[${stamp()}] ${m}`;
-  console.log(line);
-  if (LOG_READONLY) return;
-  try {
-    if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
-    if (existsSync(LOG_FILE) && statSync(LOG_FILE).size > 5 * 1024 * 1024) {
-      renameSync(LOG_FILE, `${LOG_FILE}.1`);
-    }
-    appendFileSync(LOG_FILE, `${line}\n`);
-  } catch { /* 日志失败不能影响主流程 */ }
-};
-
 // ---------- 事件通知 ----------
 // 无人值守时，「任务失败」「重投用完需要人工接手」「今日花费到顶」是三种必须让人知道的事。
 // 落两处：events.jsonl（digest 次日读）+ Windows 通知（当场弹）。

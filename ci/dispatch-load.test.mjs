@@ -4,7 +4,7 @@
 // 门禁全绿、CI 全绿，但调度器一起来就 ReferenceError。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -16,6 +16,30 @@ test('dispatcher 模块可以被完整加载', async () => {
   process.env.DSH_PERMISSION_MODE = process.env.DSH_PERMISSION_MODE ?? 'workspace-write';
   const mod = await import('../ci/dispatch.mjs');
   assert.equal(typeof mod, 'object');
+});
+
+// #275 回归：TDZ 崩溃类——「模块加载期调用点引用了后文才声明的 const」——在 Windows 本地
+// 测不出来（bash 存在 → BASH 探测不走 log 分支），只有 Linux CI（候选路径全不存在）才触发，
+// 于是门禁全绿、CI 全红、agent 三次都修不彻底（每次只挪了被点名那个符号）。用静态顺序断言
+// 把整组依赖钉死：任何平台上「声明行号 < 调用行号」被破坏都会红。
+test('日志基础设施声明顺序：log 及其依赖都在 BASH 探测调用点之前', () => {
+  const src = readFileSync(new URL('../ci/dispatch.mjs', import.meta.url), 'utf8');
+  const lines = src.split(/\r?\n/);
+  const declLine = (re) => lines.findIndex((l) => re.test(l));
+  const callLine = lines.findIndex((l) => /^if \(!existsSync\(BASH\)\) log\(/.test(l));
+  assert.ok(callLine >= 0, 'BASH 探测调用点存在');
+  for (const re of [
+    /^const REPO_DIR = REPO_DIR_RAW;/,
+    /^const LOG_DIR = /,
+    /^const LOG_FILE = /,
+    /^const stamp = /,
+    /^let LOG_READONLY = /,
+    /^const log = /,
+  ]) {
+    const at = declLine(re);
+    assert.ok(at >= 0, `声明缺失：${re}`);
+    assert.ok(at < callLine, `声明（${at}）晚于调用点（${callLine}）：${re}`);
+  }
 });
 
 // #270 seg-5：--issue 单跑此前完全不互斥（2026-12-11 j/k/m 三实例同时跑 attempt 日志互冻 20 分钟）。

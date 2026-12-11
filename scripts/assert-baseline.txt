@@ -139,6 +139,7 @@
 1 1a728c59c8143b07 assert.equal(add(2, 3), 5);
 1 1a87c9658e567e62 assert.equal(DISPATCH.includes(needle), false, `仍残留旧本地路由：${needle}`);
 1 1a8b0ec3841c5013 assert.equal(res.status, 401);
+1 1ab2a8a8e6fc03ef assert.ok(at < callLine, `声明（${at}）晚于调用点（${callLine}）：${re}`);
 1 1ac79781a2ab86d3 assert.equal(sumRange(1, 5), 15);
 2 1b2309d38f6d1534 assert.equal(docsRun, EXIT_OK);
 1 1b3988be2f80a2a0 assert.equal(merged.ok, true);
@@ -941,6 +942,7 @@
 1 adfbee3012d8a0ed assert.equal(t.count, 14);
 1 ae77f5abeca664ea assert.equal(plan.skippedKind, 2);
 1 ae85d8b6ddf843cf assert.equal(fingerprint(a), fingerprint(a2));
+1 ae8dadb3db1d5286 assert.ok(callLine >= 0, 'BASH 探测调用点存在');
 1 aec477efdecf8e09 assert.throws(() => chunk('abc', 0), RangeError);
 1 aee4cda78f1df91f assert.equal(titleize(''), '');
 1 aeed321bccf91c8d assert.ok(withRows.includes('#3'));
@@ -1252,6 +1254,7 @@
 1 e3e90163bff67881 assert.ok(body.includes('A &amp; B &lt;c&gt;'));
 1 e40553528c195ead assert.ok(all.length >= 2, `只解析到 ${all.length} 个 uses`);
 1 e44bee9f8f17b31d assert.ok(out.includes('同一个根因出现过 1 次'));
+1 e4599aefbdaf13ca assert.ok(at >= 0, `声明缺失：${re}`);
 1 e4979d551ce2e42f assert.equal(other.ok, true, '不同文件（不同单）不受影响');
 1 e4ebcff0e8b5c446 assert.ok(whys.some((w) => w.includes('测试文件不进探针')));
 1 e59eaf1e64dd0550 assert.equal(isEven(4), true);
