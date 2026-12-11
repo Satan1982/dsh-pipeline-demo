@@ -34,6 +34,9 @@ fi
 
 GIT=${DSH_GIT:-"C:/Program Files/Git/cmd/git.exe"}
 SECRETS=${DSH_SECRETS_DIR:-$(dirname "$ROOT")/.secrets}
+# 传给 Windows 版 git 的路径（askpass/token/ssh 脚本）必须 Windows 形式：
+# MSYS 的 /d/... 只在 argv 里自动转换，环境变量不转换——git spawn 直接找不到（#267 实测）
+SECRETS_WIN=$(cygpath -w "$SECRETS" 2>/dev/null || echo "$SECRETS")
 # witness 密钥（验签 3/5 与补签共用）：只在这两步内联传，不全局导出——
 # 全局导出会让 verify.sh 里的链状态敏感测试（trust-verify 的 attestCommit/main --mirror）拿到真密钥走错分支
 WITNESS_KEY=${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}
@@ -110,7 +113,7 @@ echo "== 4/5 推送 =="
 PUSHED=0
 if [ -f "$SECRETS/github-token.txt" ] && [ -f "$SECRETS/askpass.sh" ]; then
   for attempt in 1 2 3; do
-    if GIT_ASKPASS="$SECRETS/askpass.sh" \
+    if GIT_ASKPASS="$SECRETS_WIN/askpass.sh" \
        GIT_TOKEN="$(tr -d ' \r\n\t' < "$SECRETS/github-token.txt")" \
        GIT_TERMINAL_PROMPT=0 \
        "$GIT" -c credential.helper= -c credential.interactive=true push "$REMOTE" main:main; then
@@ -125,8 +128,8 @@ fi
 if [ "$PUSHED" != "1" ]; then
   echo "https 推不上去，改走 SSH 端点"
   if [ -f "$SECRETS/ssh-git.sh" ]; then
-    GIT_SSH_COMMAND="$SECRETS/ssh-git.sh" GIT_SSH_VARIANT=ssh \
-      "$GIT" push "$SSH_REMOTE" main
+    GIT_SSH_COMMAND="$SECRETS_WIN/ssh-git.sh" GIT_SSH_VARIANT=ssh \
+      "$GIT" push "$SSH_REMOTE" main:main
     PUSHED=1
   else
     echo "缺少 $SECRETS/ssh-git.sh，放弃推送" >&2
