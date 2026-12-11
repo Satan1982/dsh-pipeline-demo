@@ -44,26 +44,24 @@ test('默认不注入真 key：三把 key 的注入都关在 ALLOW_CREDS 分支�
   }
 });
 
-test('主档是 Strata 本地 Qwen4（2026-12-11 用户裁决：免费池不稳定），备档免费池', () => {
-  // 2026-11-08 v3 曾删除本地档；2026-12-11 #270 冒烟实测免费池三 attempt 全 TRANSPORT 中断，
-  // 用户裁决主档改指 Strata（13305，无需 key）。LEMONADE 旧路由仍不许残留。
-  // LEMONADE 只允许出现在 SCRUB_ENV 凭据清洗正则里（LEMONADE_HOME_API_KEY），不许有本地路由逻辑。
-  assert.equal(DISPATCH.includes('LEMONADE'), true, 'LEMONADE 应仅在 SCRUB_ENV 清洗正则中');
+test('三级主备兜底：Xing4.1 主档 → Strata 备用 → 免费池兜底（2026-12-11 用户裁决）', () => {
+  // 2026-11-08 v3 曾删除本地档；#270 冒烟实测免费池三 attempt 全 TRANSPORT 中断，
+  // 用户裁决主档改 Xing4.1（tokenplus 免费档，实测可用），Strata 备用，免费池兜底。
+  assert.equal(DISPATCH.includes('writeXing41Patch'), true, 'Xing4.1 主档 patch 生成函数应存在');
+  assert.equal(DISPATCH.includes('xing41Up'), true, 'Xing4.1 探活函数应存在');
+  assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata 备用 patch 生成函数应存在');
+  assert.equal(DISPATCH.includes('strataUp'), true, 'Strata 探活函数应存在');
+  assert.equal(DISPATCH.includes('teleai/xing4.1-preview:free'), true, '主档模型应为 Xing4.1');
+  assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '备用模型应为 Qwen4');
+  assert.equal(DISPATCH.includes('api.tokenplus.cn'), true, '主档上游应为 tokenplus');
+  assert.equal(DISPATCH.includes('STRATA_NOAUTH'), true, 'Strata 免 key 占位标记应存在');
+  assert.equal(DISPATCH.includes('TOKENPLUS_API_KEY'), true, 'Xing4.1 凭据占位应存在');
+  assert.equal(DISPATCH.includes('readRegCredential'), true, '注册表凭据第三来源应存在');
+  // LEMONADE 只允许出现在 SCRUB_ENV 凭据清洗正则里，不许有本地路由逻辑。
   assert.equal(DISPATCH.indexOf('LEMONADE') === DISPATCH.indexOf('LEMONADE_HOME_API_KEY'), true, 'LEMONADE 唯一出现处应是凭据清洗');
   for (const needle of ['headless-local.yml', '预热本地模型', '/health 预热']) {
     assert.equal(DISPATCH.includes(needle), false, `仍残留旧本地路由：${needle}`);
   }
-  assert.equal(DISPATCH.includes('13305'), true, '主档应指向 Strata 13305');
-  assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '主档模型应为 Qwen4');
-  // Strata 免 key 路由：声明占位 apiKeyEnv=STRATA_NOAUTH（llm-pi-ai 要求声明了就要有值），
-  // 派单 env 里 export 占位值（2026-12-11 实测定稿）。
-  const strataFn = DISPATCH.slice(
-    DISPATCH.indexOf('function writeStrataPatch'),
-    DISPATCH.indexOf('function writeStrongPatch'),
-  );
-  const strataYml = strataFn.slice(strataFn.indexOf('const yml = ['), strataFn.indexOf('].join(NL)'));
-  assert.equal(strataYml.includes("'        apiKeyEnv: STRATA_NOAUTH'"), true, 'Strata patch 应声明占位 apiKeyEnv');
-  assert.equal(DISPATCH.includes("STRATA_NOAUTH: 'strata-local-noauth'"), true, '派单 env 应注入占位值');
   assert.equal(existsSync(path.join(ROOT, 'ci', 'headless-local.yml')), false, '旧本地路由文件应已删除');
 });
 

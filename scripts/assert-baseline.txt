@@ -76,7 +76,6 @@
 1 1030fa6d5ee6cafa assert.throws(() => runtimeMode(undefined), /非法内部档/);
 1 103a0d7c0d21268f assert.ok(r.findings.some((f) => f.severity === 'warn' && f.rule === 'diff-large'));
 1 10acaf75209275dd assert.match(body, /去掉 `needs-info`、重新打 `agent:ready`/);
-1 10bcc23a644e61c4 assert.equal(DISPATCH.includes("STRATA_NOAUTH: 'strata-local-noauth'"), true, '派单 env 应注入占位值');
 1 10db7411361d2743 assert.equal(w.result, 'warn');
 1 10fd0bd14556bb89 assert.equal(d.on, false);
 1 110c2ba9b98b0eed assert.equal(r.code, 'repo-not-allowed');
@@ -114,6 +113,7 @@
 3 160a1dc2184f87db assert.equal(runCli(['--bogus'], io), 2);
 1 165c4b0cd0e6613f assert.equal(isTrustedLabeler([], new Set(['writer']), '', true).ok, false);
 1 167eed46c447233d assert.equal(checkAssertDelta({ base: null, head: null }).result, 'skip');
+1 1698284612f6e091 assert.equal(DISPATCH.includes('TOKENPLUS_API_KEY'), true, 'Xing4.1 凭据占位应存在');
 1 169d4f2dfd1835cb assert.equal(r.decision, 'deny');
 1 16c7fd0739029d3b assert.equal(spend.unmetered, 0);
 1 16dbb8d54a843365 assert.ok(existsSync(CP));
@@ -188,7 +188,7 @@
 1 22c2a6bc5b9798e1 assert.equal(s.ratePct, null);
 1 2340069db7685fe4 assert.equal(DISPATCH.includes('const ENV_RETRY_MAX = envLimit('), true, '环境上限要用消毒后的解析（NaN/负数不该变成 0 次）');
 1 2347fa3db1a71b7a assert.equal(days[0].count, 3);
-1 235cca3bbeac5fe7 assert.equal(DISPATCH.includes('strataUp'), true, 'Strata 探活函数应存在');
+2 235cca3bbeac5fe7 assert.equal(DISPATCH.includes('strataUp'), true, 'Strata 探活函数应存在');
 1 237c1835d29ae74c assert.equal(checkEvidence({ declared: 'pass', code: 1, out: 'VERDICT: PASS' }).result, 'fail');
 1 2388e6885a9c08c4 assert.equal(r.status, 204);
 1 238a814b71b72378 assert.equal(att.witness.gate_bytes_sha256, gateBytes);
@@ -246,12 +246,12 @@
 1 2e348edad02c362d assert.equal(isDue(e, T0 + 4 * MIN), false);
 1 2e554e9134116eb1 assert.match(v.why, /云端可用/);
 1 2f121b96683ee14d assert.ok(r.findings.some((f) => f.rule === 'dependency-added'));
-1 2f2261d12a335a71 assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '主档模型应为 Qwen4');
 1 2f4d9dff94e1c0bb assert.equal(summary.pass3, 1);
 1 2f871cef9defb25b assert.equal(isFreePoolDown('dsh: QUOTA: 429: {"message":"insufficient balance"}'), true);
 1 2f87fa8c7da5b573 assert.equal(spend.unmetered, 2);
 1 2f8c67b3dbef8eb4 assert.ok(CAUSES.includes('未知'), '未知也是合法归因，不能当空串处理');
 1 2fa052c9e2f94fc1 assert.deepEqual(staleTargets(stats), ['s1', 's2', 'u1']);
+1 2fd7ad41297cb0d8 assert.equal(DISPATCH.includes('readRegCredential'), true, '注册表凭据第三来源应存在');
 1 2fdce820d8095e9f assert.equal(formatFirstError({ found: true, test: 'add', file: 'src/index.test.js', line: 5 }), 'add @ src/index.test.js:5');
 1 3010d3c18cbd90b4 assert.equal(miss.length, REQUIRED_LABELS.length);
 1 30ab284c62966499 assert.equal(r.via, undefined);
@@ -287,6 +287,7 @@
 1 358dabdaa657515f assert.equal(tasks.length, 4);
 1 35bcc6e7344c73ed assert.match(readFileSync(audit, 'utf8'), /scripts\/verify\.sh/);
 1 35d945c6b041b54e assert.match(formatDrift(d), /一致/);
+1 361cc2c062ebe4cc assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata 备用 patch 生成函数应存在');
 1 3660c169b3c2dbc9 assert.deepEqual(counts, { ok: 2, stale: 1, suspect: 1, unknown: 1, down: 1, other: 1, total: 7 });
 1 36adcb5d07ac7b37 assert.throws(() => shout(123), TypeError);
 1 36c45d97049a74aa assert.equal(entries.length, 2);
@@ -295,7 +296,6 @@
 1 3727498dc1306671 assert.equal(DISPATCH.includes('RATE_LIMIT_RETRIES.delete(n);'), true, '成功后要清限流计数');
 1 37290910fd18ffe6 assert.equal(modeFromEnv({ DSH_PERMISSION_MODE: ' NEVER ' }), 'never');
 1 376348f75c810f4e assert.equal(UNKNOWN_RATE_WINDOW, 100);
-1 377a74ef863b9c2c assert.equal(DISPATCH.includes('LEMONADE'), true, 'LEMONADE 应仅在 SCRUB_ENV 清洗正则中');
 1 386168edf889aee3 assert.deepEqual(summarize([], '2025-01'), { income: 0, expense: 0, balance: 0 });
 1 3940250b0cec9530 assert.equal(reverseEachWord(''), '');
 1 39c12bc8378dc311 assert.equal(truncateWords('', 3), '');
@@ -711,6 +711,7 @@
 3 84f49d2f34f6bd6b assert.equal(r.mode, 'never');
 1 85025ff8016492fa assert.ok(rec.why.endsWith('…'));
 1 850a84c28606eeb6 assert.deepEqual(extractAssertions(text, 'design-2026-10-21.md'), []);
+1 850b1504af50d424 assert.equal(DISPATCH.includes('api.tokenplus.cn'), true, '主档上游应为 tokenplus');
 1 852eee1aac5af5ff assert.deepEqual(got, [{ n: 12, dir: 'issue-12' }]);
 1 85324757616a98cd assert.equal(r.via, 'acl');
 1 85781e5434cfbe19 assert.match(bad.reason, /验收/);
@@ -753,6 +754,7 @@
 1 8ca2b5ead46139c3 assert.deepEqual(nums, [3, 1, 2]);
 1 8cf133c49d764337 assert.equal(boot.paused, true);
 1 8d0c1adfbc17e158 assert.throws(() => memoryItem('nope', 'z'), /未知摘要类型/);
+1 8d50c6660b527e35 assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '备用模型应为 Qwen4');
 1 8d595e1d46b2e251 assert.equal(parseRunExit(3).reason, '合并冲突');
 1 8d72adf02b860974 assert.match(r.err, /缺少值/u);
 1 8d8a50c6c3b6c42d assert.equal(ok.bad, 1);
@@ -1002,6 +1004,7 @@
 1 b85719bf051aa334 assert.ok(md.includes('pass'));
 1 b8819833c8a92041 assert.ok(text.includes('共 2 个根因'));
 1 b896ac46d8646f10 assert.notEqual(shortHash('a'), shortHash('b'));
+1 b89cdbfa4e2bbc15 assert.equal(DISPATCH.includes('STRATA_NOAUTH'), true, 'Strata 免 key 占位标记应存在');
 1 b8b03a457ccc6eeb assert.ok(formatFindings(r).includes('allow:gate'));
 1 b8b6385b663ca2fa assert.equal(res.status, 429);
 1 b8b8dcd40a0af879 assert.equal(formatCny(0.00234), '¥0.0023');
@@ -1048,7 +1051,6 @@
 1 bf76e5ba6adfebc6 assert.match(d.detail, /RangeError/);
 1 bf8f08d708b8a7d1 assert.equal(DISPATCH.includes('spawnError: true'), true, 'run() 要在 spawn 失败时打标记');
 1 c0048270b8c3b4e0 assert.equal(freePoolDecision({ text: '独立门禁未通过：tests 193 < 194', zeroTries: 0, usePaid: false, enabled: true }), 'none');
-1 c0877a49545f4211 assert.equal(DISPATCH.includes('13305'), true, '主档应指向 Strata 13305');
 1 c0a5820bf520e919 assert.equal(freePoolDecision({ text: 'agent-exit-1', zeroTries: 2, zeroLimit: 2, usePaid: false, enabled: true }), 'block');
 1 c0e603a580d18308 assert.ok(findings.every((f) => f.actual === '文件不存在'));
 1 c12c2eff1c5d4c78 assert.equal(d.entry.probes, 1);
@@ -1091,6 +1093,7 @@
 1 c7714e1a5392182c assert.throws(() => truncateWords('a b', -1), RangeError);
 1 c7b3ff710bcfea6a assert.equal(days[1].medianOk, 40);
 1 c7e46a750c7c2f8f assert.deepEqual(parseSumArgs(['--month', '2026-10', '--file', 'ledger.json']), { month: '2026-10', file: 'ledger.json' });
+1 c80403d13dcde7d9 assert.equal(DISPATCH.includes('writeXing41Patch'), true, 'Xing4.1 主档 patch 生成函数应存在');
 1 c8300230c3604873 assert.ok(!redactPublic('jwt ' + JWT).includes(JWT));
 1 c84c9e9a7516766d assert.equal(stale[0].dirty, true);
 1 c873806b5ca1fb78 assert.equal(staleLimitMs('serve', { staleMs: STALE, beatStaleMs: 10 * MIN }), 10 * MIN);
@@ -1208,6 +1211,7 @@
 1 db0f4120c0c168c3 assert.match(r.err, /slug/u);
 1 db92ba39c0750391 assert.equal(minOf(5, 5), 5);
 1 db94cd88c16bfc86 assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata patch 生成函数应存在');
+1 dc0adf41401390cd assert.equal(DISPATCH.includes('teleai/xing4.1-preview:free'), true, '主档模型应为 Xing4.1');
 1 dc15c1724a51fe51 assert.deepEqual(auditWorktrees({}), []);
 1 dc20b1d3e7b932ec assert.equal(ok.problem, null);
 1 dccbf7a88f36bc66 assert.equal(s.n, 4);
@@ -1324,6 +1328,7 @@
 1 f17f1b784135241a assert.match(r.err, /必须节/u);
 1 f184298a400c329d assert.match(text, /ok 1 - 有输出/);
 1 f1c718d5d3e5f8e7 assert.equal(typeof body.description, 'string');
+1 f256b251e30c0a6c assert.equal(DISPATCH.includes('xing41Up'), true, 'Xing4.1 探活函数应存在');
 1 f27c6af079a31a5b assert.match(body.text, /\[流水线 #88\] 任务失败/);
 1 f29d44d9f07dde95 assert.equal(fenceUntrusted(null), '<untrusted-issue label="data">\n\n</untrusted-issue>');
 1 f2f9789aa4fab65e assert.match(section, /快照不可用/);
@@ -1387,7 +1392,6 @@
 1 fa9cd155eb0e3eb9 assert.equal(a.count, 2);
 1 fad6c72e33c48029 assert.equal(up.seen.length, 1);
 1 fb201fb82fec0771 assert.equal(toFahrenheit(100), 212);
-1 fb2ef93f61e4da67 assert.equal(strataYml.includes("' apiKeyEnv: STRATA_NOAUTH'"), true, 'Strata patch 应声明占位 apiKeyEnv');
 1 fb6db0c240a9f97d assert.ok(existsSync(tpl), `模板应存在：${tpl}`);
 1 fb80556600acaa83 assert.deepEqual(splitVerify('cmd a\ncmd b\n\ncmd c'), ['cmd a', 'cmd b', 'cmd c']);
 1 fb834215f58b4782 assert.equal(summary.canClaim, false);

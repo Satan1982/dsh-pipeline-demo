@@ -8,14 +8,17 @@
 
 ---
 
-## 1. 四层优先级
+## 1. 五层优先级
 
 | 顺位 | 用谁 | 触发条件 | 成本 |
 |---|---|---|---|
-| 1 | **Strata 本地 Qwen4**（13305，无需 key；调度器启动时探活，`writeStrataPatch` 生成 patch） | 默认主档（2026-12-11 用户裁决：免费池不稳定，#270 冒烟三 attempt 全 TRANSPORT） | ¥0 |
-| 2 | 云端免费池（`fm.py pick` 实时选：modelscope / 硅基流动 / 智谱 / OVH） | Strata 探活失败时的备档（`writeStrongPatch`） | ¥0 |
-| 3 | 付费 a 档：DSH 设置里的 `deepseek-flash` | 免费不可用 / 需并发 / 免费额度耗尽 / 工单显式 `model:paid` | 输入 1、输出 4 元/百万（高峰 ×2） |
-| 4 | 付费 b 档：设置里其他 provider（智谱 / 硅基流动 / DeepSeek） | 只有 a 档也不可用时 | 按各家价目 |
+| 1 | **Xing4.1 主档**（tokenplus `teleai/xing4.1-preview:free`，凭据在 HKCU\Environment，调度器启动时探活 `xing41Up`） | 默认主档（2026-12-11 用户裁决：免费池不稳定 #270 冒烟三 attempt 全 TRANSPORT；Xing4.1 实测可用） | ¥0 |
+| 2 | **Strata 本地 Qwen4**（13305，无需 key；`strataUp` 探活，`writeStrataPatch` 生成 patch） | Xing4.1 探活失败时的备用 | ¥0 |
+| 3 | 云端免费池（`fm.py pick` 实时选：modelscope / 硅基流动 / 智谱 / OVH） | Xing4.1 与 Strata 均不可用时的兜底（`writeStrongPatch`） | ¥0 |
+| 4 | 付费 a 档：DSH 设置里的 `deepseek-flash` | 免费不可用 / 需并发 / 免费额度耗尽 / 工单显式 `model:paid` | 输入 1、输出 4 元/百万（高峰 ×2） |
+| 5 | 付费 b 档：设置里其他 provider（智谱 / 硅基流动 / DeepSeek） | 只有 a 档也不可用时 | 按各家价目 |
+
+调度器三级探活顺序：Xing4.1 → Strata → 免费池（`prepareStrongPatch`，2026-12-11）。
 
 超过百万 tokens 的批量调用要先估成本再决定（规范原文要求）。
 

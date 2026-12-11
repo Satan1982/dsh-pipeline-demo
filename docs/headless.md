@@ -31,7 +31,7 @@ printf '%s' "在 src/index.js 加 subtract 并补测试，然后跑 verify.sh" |
 `headless` profile 默认 provider 是 `deepseek-official`，需要 `DEEPSEEK_API_KEY`，本机没有。
 包装脚本做三件事（**2026-11-06 起默认档已改为「无凭据 + 本地模型」**）：
 
-1. 默认**不注入任何真实 key**；入口本身仍只认显式 `DSH_HEADLESS_PATCH`（缺 patch fail-closed exit 1）。**2026-12-11 起调度器默认生成 Strata 本地 patch**（`writeStrataPatch`，主档 Qwen4 13305），Strata 探活失败才回退免费池（`writeStrongPatch`）。
+1. 默认**不注入任何真实 key**；入口本身仍只认显式 `DSH_HEADLESS_PATCH`（缺 patch fail-closed exit 1）。**2026-12-11 起调度器默认三级探活**：Xing4.1 主档（tokenplus 免费档，`xing41Up`）→ Strata 本地备用（`writeStrataPatch`，Qwen4 13305）→ 免费池兜底（`writeStrongPatch`）。
 2. 默认 `DSH_PERMISSION_MODE=workspace-write`（原来是 `danger-full-access`）：越界写被沙箱拒绝，fail-closed 而不是「什么都让它写」。
 3. 只有 `DSH_HEADLESS_ALLOW_CREDS=1` 时才回退旧行为：从 `~/.dsh/.credentials.yaml` 取 key（不落盘、不回显），默认 patch 换回 `<secrets 目录>/headless-model.yml`。传这个开关的有两类：工单显式打 `model:strong` / `model:paid`（`ci/dispatch.mjs:943`），以及 **rebase 解冲突路径**（`ci/dispatch.mjs:1559`，默认就用强模型）——这是全流程里唯一默认会碰凭据的一步。
 
@@ -49,7 +49,8 @@ printf '%s' "在 src/index.js 加 subtract 并补测试，然后跑 verify.sh" |
 | siliconflow / DeepSeek-V4.1-Flash | ✅ 可用 | 1.7–2.2s 首字，跨多文件的复杂任务明显更稳，按量计费 |
 | siliconflow / Kimi-K2.7-Code | ✅ 可用 | 1.7s，代码向；备用 |
 | zhipu / glm-4.7-flash | ⚠️ 可用但限流 | 多次触发 `429 code 1305`，不适合无人值守 |
-| strata 本地（13305，**默认主档**） | ✅ 可用 | Qwen4 35B-A3B，262144 ctx（/health 实测）；无需 key，调度器自动生成 patch |
+| strata 本地（13305，**Xing4.1 不可用时的备用**） | ✅ 可用 | Qwen4 35B-A3B，262144 ctx（/health 实测）；无需 key，调度器探活后自动生成 patch |
+| tokenplus / teleai/xing4.1-preview:free（**默认主档**） | ✅ 可用 | 2026-12-11 实测：直测 12s、agent 层质量测试 PASS；凭据在 HKCU\Environment |
 
 切换强模型：`DSH_HEADLESS_PATCH=<secrets 目录>/headless-model-strong.yml bash ci/headless-task.sh -`。
 调度器里给 issue 加 `model:strong` label 即可自动切换，见 `docs/dispatch.md`。

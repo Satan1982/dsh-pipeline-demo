@@ -24,7 +24,7 @@
  *   DSH_TASK_TIMEOUT_MS    单任务超时，默认 30 分钟
  */
 import { fileURLToPath } from 'node:url';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync, statSync, renameSync, unlinkSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -142,6 +142,19 @@ function readCredential(name) {
   }
 }
 
+// 注册表第三来源（2026-12-11）：TOKENPLUS_API_KEY 这类机器级凭据存在 HKCU\Environment，
+// 进程 env 和 DSH_CREDENTIALS 文件都没有——不补这层，代理对 tokenplus 路由一律 fail-closed。
+// reg query 只取名字行，不打印值；值直接进 fetch header，不落日志。
+function readRegCredential(name) {
+  try {
+    const out = execFileSync('reg', ['query', 'HKCU\\Environment', '/v', name], { encoding: 'utf8', timeout: 5000 });
+    const m = out.match(new RegExp(`^\\s*${name}\\s+REG_\\w+\\s+(.+)$`, 'm'));
+    return m ? m[1].trim().replace(/^['"]|['"]$/g, '') : '';
+  } catch {
+    return '';
+  }
+}
+
 function parsePatchRoute(file) {
   const text = readFileSync(file, 'utf8');
   const one = (re) => (re.exec(text)?.[1] ?? '').trim();
@@ -172,7 +185,10 @@ async function startTaskProxy(kind, tag) {
     return { why };
   }
   // Strata 本地档（noAuth）不需要上游 key；其余路由缺凭据即 fail-closed。
-  const upstreamKey = route.noAuth ? 'strata-local-noauth' : readCredential(route.apiKeyEnv);
+  // 凭据三来源：进程 env → DSH_CREDENTIALS 文件 → HKCU\Environment 注册表（机器级）。
+  const upstreamKey = route.noAuth
+    ? 'strata-local-noauth'
+    : readCredential(route.apiKeyEnv) || readRegCredential(route.apiKeyEnv);
   if (!upstreamKey) {
     log(`${tag} ⚠ 代理：没有 ${route.apiKeyEnv} 凭据（$DSH_CREDENTIALS 或环境变量），回退 fail-closed`);
     why = `没有 ${route.apiKeyEnv} 凭据`;
@@ -192,6 +208,71 @@ async function startTaskProxy(kind, tag) {
   writeFileSync(patchFile, text);
   log(`${tag} 代理已起：${proxy.baseURL} → ${route.baseURL}（${route.model || kind}）`);
   return { ...proxy, patchFile, why: '' };
+}
+
+function writeXing41Patch() {
+  // 2026-12-11 用户裁决（实测后）：主档 teleai/xing4.1-preview:free（tokenplus 免费档，
+  // HKCU\Environment 注册表凭据），Strata 备用，免费池兜底。
+  const file = path.join(LOG_DIR, 'headless-model-xing41.generated.yml');
+  const yml = [
+    '# 调度器启动时按主档探活生成，不要手改。',
+    '- id: llm-pi-ai',
+    '  name: "@deepseek-ai/dsh-llm-pi-ai"',
+    '  config:',
+    '    providers:',
+    '      dsh-tokenplus:',
+    '        displayName: TokenPlus Xing4.1（主档）',
+    '        apiKeyEnv: TOKENPLUS_API_KEY',
+    '        api: openai-completions',
+    '        baseURL: https://api.tokenplus.cn/v1',
+    '        models:',
+    '          - id: teleai/xing4.1-preview:free',
+    '            name: Xing4.1-Preview（免费主档）',
+    // GUI 配置声明 1M 口径（2026-12-11 用户实测可跑）；保守取 262144 与 Strata 同档，避免 compaction 阈值虚高。
+    '            contextWindow: 262144',
+    '            maxTokens: 8192',
+    '            input:',
+    '              - text',
+    '              - image',
+    '        retryPolicy:',
+    '          mode: normal',
+    '          maxRetries: 4',
+    '          retryableCodes:',
+    '            - EMPTY_RESPONSE',
+    '            - MALFORMED_RESPONSE',
+    '            - QUOTA',
+    '            - RATE_LIMIT',
+    '            - SERVER',
+    // compactionThreshold：沿用 2026-12-06 阈值扫描结论（85% 档最优）。
+    '- id: dsh-compaction-basic',
+    '  name: "@deepseek-ai/dsh-compaction-basic"',
+    '  config:',
+    '    thresholdRatio: 0.85',
+    '- id: agent-default-model',
+    '  config:',
+    '    provider: dsh-tokenplus',
+    '    model: teleai/xing4.1-preview:free',
+  ].join(NL) + NL;
+  if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
+  writeFileSync(file, yml);
+  return file;
+}
+
+// Xing4.1 探活：凭据存在 + 一次最小 completion（2 token）通，才算主档可用。
+async function xing41Up() {
+  const key = readCredential('TOKENPLUS_API_KEY') || readRegCredential('TOKENPLUS_API_KEY');
+  if (!key) return false;
+  try {
+    const r = await fetch('https://api.tokenplus.cn/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: 'teleai/xing4.1-preview:free', messages: [{ role: 'user', content: 'ping' }], max_tokens: 2 }),
+      signal: AbortSignal.timeout(15000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 function writeStrataPatch() {
@@ -318,15 +399,21 @@ function writeStrongPatch(model) {
 async function prepareStrongPatch() {
   if (process.env.DSH_HEADLESS_STRONG_PATCH) return STRONG_PATCH;
   try {
-    // 主档 Strata（本地 Qwen4）在线就用它；探活失败才回退免费池（2026-12-11 用户裁决）。
+    // 三级主备兜底（2026-12-11 用户裁决）：Xing4.1 主档 → Strata 本地备用 → 免费池兜底。
+    if (await xing41Up()) {
+      STRONG_PATCH = writeXing41Patch();
+      log('[strong-patch] 主档=Xing4.1（tokenplus 免费档）');
+      return STRONG_PATCH;
+    }
+    log('[strong-patch] Xing4.1 不可用，探 Strata');
     if (await strataUp()) {
       STRONG_PATCH = writeStrataPatch();
-      log(`[strong-patch] 主档=Strata 本地 Qwen4（13305）`);
+      log('[strong-patch] 主档=Strata 本地 Qwen4（Xing4.1 不可用）');
       return STRONG_PATCH;
     }
     const model = pickFreeModels(registryStats(), FREE_STRONG_MODELS, 1)[0];
     if (model) STRONG_PATCH = writeStrongPatch(model);
-    else log('[strong-patch] Strata 离线且免费池无模型，沿用默认 patch 文件');
+    else log('[strong-patch] Xing4.1/Strata 均不可用且免费池无模型，沿用默认 patch 文件');
   } catch { /* 读不到免费池就用默认 patch 文件 */ }
   return STRONG_PATCH;
 }
@@ -2655,7 +2742,7 @@ export async function runHeadless(cwd, prompt, env, timeout) {
   // spawn —— 隔离装坏了不该让整条流水线停摆；任务自己失败（有 done.json、exit≠0）照常上报，不回退。
   if (process.env.DSH_S4_AGENT !== '0') {
     // S4 下代理 token 经 job.env 白名单传给低权 runner（真 key 不进去）。
-    const r = await runAsAgent({ task: prompt, cwd, timeoutSec: Math.round(timeout / 1000), patch: env.DSH_HEADLESS_PATCH || '', env: { DSH_PROXY_TOKEN: env.DSH_PROXY_TOKEN || '' } });
+    const r = await runAsAgent({ task: prompt, cwd, timeoutSec: Math.round(timeout / 1000), patch: env.DSH_HEADLESS_PATCH || '', env: { DSH_PROXY_TOKEN: env.DSH_PROXY_TOKEN || '', STRATA_NOAUTH: 'strata-local-noauth', TOKENPLUS_API_KEY: 'tokenplus-via-proxy' } });
     if (r.done) {
       const usage = sumUsage(r.out);
       if (!r.ok) log(`[s4] 低权 run 失败 exit=${r.code}：${r.error || ''}`);
@@ -2681,7 +2768,7 @@ export async function runHeadless(cwd, prompt, env, timeout) {
     // 显式给空串：防止调度器进程自己环境里的 DSH_HEADLESS_PATCH / DSH_HEADLESS_ALLOW_CREDS 漏给 agent
     // （否则「默认无凭据」会被继承来的环境变量悄悄破坏，那是条看不见的凭据泄漏路径）。
     last = await run(BASH, [path.join(REPO_DIR, 'ci/headless-task.sh'), '-'], { cwd, input: prompt, timeout, env: { ...winEnv(), ...scrubbedEnv(), DSH_INSTALL: INSTALL_DIR, ...env, DSH_HEADLESS_JSON: '1', DSH_HEADLESS_PATCH: env.DSH_HEADLESS_PATCH || '', DSH_HEADLESS_ALLOW_CREDS: env.DSH_HEADLESS_ALLOW_CREDS || '', // Strata 免 key 占位凭据：llm-pi-ai 要求声明了 apiKeyEnv 的路由必须有值（2026-12-11 实测）。
-    STRATA_NOAUTH: 'strata-local-noauth' }, clean: true });
+    STRATA_NOAUTH: 'strata-local-noauth', TOKENPLUS_API_KEY: 'tokenplus-via-proxy' }, clean: true });
     if (Number(last.code) < 0xC0000000) {
       const usage = sumUsage(last.out);
       return { ...last, raw: last.out, usage, out: finalText(last.out) };
