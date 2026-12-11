@@ -71,7 +71,7 @@ function backfill(args) {
   // 幂等：已覆盖的提交跳过（gaps 实测：断档散落在已覆盖提交之间，整段回填会重复签名 28 条）
   const chainRead = readChain(chainFile);
   const entries = chainRead.ok ? chainRead.entries.filter((e) => e && e.commit) : [];
-  let ok = 0; const refused = [], skipped = 0;
+  let ok = 0; const refused = []; let skipped = 0;
   try {
     for (const sha of range) {
       const short = git(['rev-parse', '--short', sha]).trim();

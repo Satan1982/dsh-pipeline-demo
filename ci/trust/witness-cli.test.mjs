@@ -66,6 +66,20 @@ test('backfill：缺私钥 exit 2（fail-closed）', () => {
   assert.equal(r.code, 2);
 });
 
+test('backfill：重复回填幂等（已覆盖跳过，不崩）——const skipped++ 回归', () => {
+  const dir = tmpRepo();
+  const chain = path.join(os.tmpdir(), `witness-chain-${process.pid}-${Date.now()}.jsonl`);
+  // 预置覆盖条目（commit+tree 双匹配）：backfill 走跳过分支，不触发 attest（tmpRepo 无门禁文件）
+  const commit = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD']).toString().trim();
+  const tree = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD^{tree}']).toString().trim();
+  fs.writeFileSync(chain, `${JSON.stringify({ commit, tree_after: tree })}\n`);
+  const env = { ...process.env, DSH_WITNESS_KEY: path.join(dir, 'dummy.pem'), DSH_WITNESS_KEY_ID: 'test-key', DSH_WITNESS_FILE: chain };
+  const r = runCli(['backfill', '--from', 'HEAD~1', '--to', 'HEAD'], { cwd: dir, env });
+  assert.equal(r.code, 0, `已覆盖提交应跳过且不崩，got: ${r.out}`);
+  assert.match(r.out, /已覆盖，跳过/);
+  fs.rmSync(chain, { force: true });
+});
+
 test('覆盖判据与 verify.mjs findCover 一致（commit+tree_after 双匹配）', () => {
   const covered = { commit: 'a'.repeat(40), tree_after: 'b'.repeat(40) };
   assert.equal(findCover([covered], { commit: covered.commit, tree: covered.tree_after }), covered);
