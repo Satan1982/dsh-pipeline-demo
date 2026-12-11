@@ -15,8 +15,12 @@ export const DEFAULT_REF = 'origin/main';
 export const GATE_PATHS = ['scripts', 'ci'];
 // 门禁路径里唯一的"数据"例外：--bless 基线。它们不是可执行代码，agent 必须能同步。
 export const BASELINE_FILES = ['scripts/test-baseline.txt', 'scripts/assert-baseline.txt'];
-export const DEFAULT_GIT = process.env.DSH_GIT
-  || (existsSync('C:/Program Files/Git/cmd/git.exe') ? 'C:/Program Files/Git/cmd/git.exe' : 'git');
+// git 解析链（#277 统一，与 dispatch.mjs 的 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+export const DEFAULT_GIT = [
+  process.env.DSH_GIT,
+  'C:/Program Files/Git/cmd/git.exe',
+  'C:/Program Files/Git/bin/git.exe',
+].filter(Boolean).find((p) => existsSync(p)) ?? 'git';
 
 // 候选树的删除权限（2026-11-09 真实单 #231 实测的 P0）：
 // 候选树里的 dist/ 等产物是低权用户 dsh-agent 建的；它的 ACL 只把 FullControl 给了

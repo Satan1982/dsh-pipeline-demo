@@ -41,6 +41,7 @@
 1 08f7ff1da03cd7f8 assert.equal(readFileSync(file, 'utf8'), original, '跑完必须还原文件');
 1 095659269aace4ba assert.match(formatRepoDrift(res), /creds-copy\.json/);
 1 09b835516d59744d assert.equal(days[0].last.ok, 30);
+1 09e02177c776bfee assert.equal(typeof git, 'string', `${modName}.DEFAULT_GIT 应为字符串`);
 1 09ea38f748f6cdff assert.match(summary.verdict, /n=3 < 36/);
 1 0a3be9a49d23d49e assert.equal(initialEntry({ now: T0, requeues: 2 }).requeues, 2);
 1 0a6c02ceb10822ff assert.equal(NEEDS_INFO_LABEL, 'needs-info');
@@ -141,6 +142,7 @@
 1 1a8b0ec3841c5013 assert.equal(res.status, 401);
 1 1ab2a8a8e6fc03ef assert.ok(at < callLine, `声明（${at}）晚于调用点（${callLine}）：${re}`);
 1 1ac79781a2ab86d3 assert.equal(sumRange(1, 5), 15);
+1 1ae533c5317935b6 assert.ok(files.length >= 50, `ci/ 顶层应有大量门禁实体，实测 ${files.length}`);
 2 1b2309d38f6d1534 assert.equal(docsRun, EXIT_OK);
 1 1b3988be2f80a2a0 assert.equal(merged.ok, true);
 1 1b8cdc8589e2391a assert.equal(new Set(lines.map((r) => r.fp)).size, 1);
@@ -560,6 +562,7 @@
 1 699c1e4a332d79ea assert.equal(extractAssertions(text, 'manual.md').length, 1);
 1 69f48a76140f793c assert.deepEqual(splitCommands(' npm test\r\n\r\n# 说明\necho ok '), ['npm test', 'echo ok']);
 1 6a4bf65ab6ba7bfd assert.equal(a.firstDayMedian, 91);
+1 6a50fe2bea4cc70d assert.deepEqual(offenders, [], '硬编码 git 路径且无 env 覆盖/fallback（#275 盲区扩面）：\n' + offenders.join('\n'));
 1 6a71b435530b4f01 assert.match(r.why, /跳过 ACL/);
 1 6aaa0f0d6a08f455 assert.equal(excerpt('abcdef', 0), '');
 1 6abe3034764a51f4 assert.deepEqual(parseFirstError(''), { found: false });
@@ -1092,6 +1095,7 @@
 1 c6faf175ceb83510 assert.equal(timeout[0].status, 'killed');
 1 c72bab1588f71090 assert.equal(headlessKind('', '', 3221225794), 'headless-crash');
 1 c7593901b22c4779 assert.equal(killed[0].code, 1);
+1 c76976f6c023e470 assert.ok(!HAS_ESCAPE_RE.test(hardcoded), '旧式硬编码应判无出路');
 2 c76b2cdcf8dd90d3 assert.equal(plan.skippedPaid, 1);
 1 c7714e1a5392182c assert.throws(() => truncateWords('a b', -1), RangeError);
 1 c7b3ff710bcfea6a assert.equal(days[1].medianOk, 40);
@@ -1131,6 +1135,7 @@
 1 cd6b978e2965cc74 assert.match(formatAudit(clean)[0], /可移除/);
 1 cd94a29912382453 assert.match(line, /unknown→high-risk/);
 1 cda34fa32ea7233b assert.throws(() => fib(1.5), TypeError);
+1 cdd37a1912e37f07 assert.ok(HARDCODED_RE.test(hardcoded), '旧式硬编码应命中声明正则');
 1 cdf1c1abb5d87962 assert.ok(readFileSync(privPath, 'utf8').includes('PRIVATE KEY'));
 1 ce01c835a7bc6efe assert.equal(stale[0].status, 'skipped');
 1 ce5e07a4a9754be6 assert.equal(merged.tier, 'paid');
@@ -1190,6 +1195,7 @@
 1 d6d14603fe07293c assert.equal(VERIFY.includes('DSH_VERIFY_TEST_EPERM'), true, '缺自测开关，这条分支无法被验证');
 2 d6ea1af78727f410 assert.equal(records.length, 2);
 1 d6ecf28a7e5607eb assert.notEqual(next, entries);
+1 d6f6874d0f507ee1 assert.ok(git.length > 0, `${modName}.DEFAULT_GIT 不应为空`);
 1 d6f8649b0c68269d assert.equal(records.length, 3);
 1 d766ffcb1c4c1967 assert.ok(env.DSH_LOG_DIR.endsWith('a/.logs') || env.DSH_LOG_DIR.endsWith('a\\.logs'));
 1 d7bc202eb0eff083 assert.equal(summarizeProbe(out, { maxLines: 1 }).length, 1);
@@ -1203,6 +1209,7 @@
 1 d8aa977626e898a6 assert.equal(plan.mutants.length, 1);
 1 d8dd4cd676baaf9d assert.equal(verifyWitness(w, { publicKey: keys.get('k1'), requireSignature: true }).code, 'unsigned-witness');
 1 d97faa593fca54dd assert.ok(!out.includes('.secrets'), out);
+1 d9b34c499e8d1fd5 assert.ok(!HARDCODED_RE.test(envOverridden), 'env 覆盖写法不应命中声明正则（直接字面量赋值才算硬编码）');
 1 d9cb0e6732e790f5 assert.equal(soft.survived, 1);
 1 d9d13e35ff61d53a assert.equal(readFileSync(path.join(dir, 'scripts', 'verify.sh'), 'utf8'), 'echo TAMPERED\n');
 1 d9d720e66fba1add assert.equal(r.trend, null);
@@ -1241,6 +1248,7 @@
 1 e124c110cc606292 assert.equal(reverseEachWord('ab cd'), 'ba dc');
 1 e185c10eb4c74d49 assert.equal(backoffMs(99), 60 * MIN);
 1 e1a7d1447921ba98 assert.equal(isOdd(0), false);
+1 e1ac00a9a820c0c2 assert.ok(!HARDCODED_RE.test(candidateChain.split('\n')[0]), '候选数组首行不应命中声明正则');
 1 e1cc585dd8f65913 assert.match(formatDrift(d), /worktree/);
 3 e206c55d2ee6127d assert.equal(decideAutoMerge({
 1 e243cecc44f7d973 assert.equal(excerpt('abc', 3), 'abc');
@@ -1419,6 +1427,7 @@
 1 fe94a9bdac78d1da assert.equal(headlessKind('', '', 1), 'agent-exit-1');
 1 febeef8ef52bc9b9 assert.match(r.out, /verify\.sh PASS/u);
 1 fecc87c49ca94864 assert.deepEqual(staleTargets(stats, { limit: 'x' }), []);
+1 ff0c96d5eb4e840e assert.ok(existsSync(git), `${modName}.DEFAULT_GIT=${git} 不存在——解析链没落到真实候选`);
 1 ff134abe405e6f8e assert.equal(c.extra, 'keep');
 1 ff156795cd98c3ce assert.equal(DISPATCH.includes('const ENV_RETRIES = new Map()'), true);
 1 ff3ef47e1ae4ea4d assert.equal(summary.canClaim, true);

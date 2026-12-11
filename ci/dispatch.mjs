@@ -128,7 +128,14 @@ const log = (m) => {
   } catch { /* 日志失败不能影响主流程 */ }
 };
 
-const GIT = process.env.DSH_GIT || 'C:/Program Files/Git/cmd/git.exe';
+// git 解析链（#277 统一，与 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+// Linux 上候选路径全不存在 → find 落空 → 走 PATH 的 git；Windows 上仍优先 Windows 路径。
+const GIT_CANDIDATES = [
+  process.env.DSH_GIT,
+  'C:/Program Files/Git/cmd/git.exe',
+  'C:/Program Files/Git/bin/git.exe',
+].filter(Boolean);
+const GIT = GIT_CANDIDATES.find((p) => existsSync(p)) ?? 'git';
 // 提交钩子隔离（P0-2b）：调度器以 Administrator 提交时，不能让 worktree 里 agent 可写的
 // .githooks（core.hooksPath 指向它）执行 Administrator 权限的脚本。这个目录不存在，git 视作无钩子；
 // agent 自己的提交仍走 worktree 的 .githooks（那时是低权身份，改了也只影响自己）。

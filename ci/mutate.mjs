@@ -228,7 +228,13 @@ export async function probeWorktree({ root, patch, strict = false, limit = 40, r
 // ---- CLI（人工/事后复算用；调度链里走 dispatch 的接线） ----
 if (path.basename(String(process.argv[1] ?? '')) === 'mutate.mjs') {
   const { execFileSync } = await import('node:child_process');
-  const GIT = process.env.DSH_GIT || 'C:/Program Files/Git/cmd/git.exe';
+  // git 解析链（#277 统一，与 dispatch.mjs 的 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+  const GIT_CANDIDATES = [
+    process.env.DSH_GIT,
+    'C:/Program Files/Git/cmd/git.exe',
+    'C:/Program Files/Git/bin/git.exe',
+  ].filter(Boolean);
+  const GIT = GIT_CANDIDATES.find((p) => existsSync(p)) ?? 'git';
   const args = process.argv.slice(2);
   const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
   const strict = args.includes('--strict');

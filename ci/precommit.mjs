@@ -13,12 +13,19 @@
  * `DSH_ALLOW_GATE=1 DSH_ALLOW_GATE_REASON="<为什么>"` 放行「改门禁脚本」这一类
  * （对应 issue 上的 allow:gate 标签；放行会记进 gate-override.jsonl，见 gate-override.mjs）。
  */
+import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { reviewDiff, formatFindings } from './review.mjs';
 import { appendOverride, gateFilesFromFindings, overrideDecision, overrideRecord } from './gate-override.mjs';
 
-const GIT = 'C:/Program Files/Git/cmd/git.exe';
+// git 解析链（#277 统一，与 dispatch.mjs 的 BASH_CANDIDATES 同款）：env DSH_GIT → Windows 候选探测 → 'git'（PATH）兜底。
+const GIT_CANDIDATES = [
+  process.env.DSH_GIT,
+  'C:/Program Files/Git/cmd/git.exe',
+  'C:/Program Files/Git/bin/git.exe',
+].filter(Boolean);
+const GIT = GIT_CANDIDATES.find((p) => existsSync(p)) ?? 'git';
 const git = (args) => spawnSync(GIT, ['-c', 'credential.helper=', ...args], {
   windowsHide: true,
   encoding: 'utf8',
