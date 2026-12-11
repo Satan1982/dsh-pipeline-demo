@@ -98,7 +98,17 @@ const GIT = process.env.DSH_GIT || 'C:/Program Files/Git/cmd/git.exe';
 // .githooks（core.hooksPath 指向它）执行 Administrator 权限的脚本。这个目录不存在，git 视作无钩子；
 // agent 自己的提交仍走 worktree 的 .githooks（那时是低权身份，改了也只影响自己）。
 const SAFE_HOOKS = ['-c', 'core.hooksPath=C:/ProgramData/dsh-gate/.no-hooks'];
-const BASH = process.env.DSH_BASH || path.join(HOME, '.dsh', 'profiles', 'desktop', 'node_modules', '@dsh-ops', 'bash-win32-x64', 'bin', 'bash.exe');
+// bash 解析链（#269 实测）：原来只认 profile 里的 @dsh-ops/bash-win32-x64——该包缺失时
+// spawn 立刻失败（exit=-1，日志只剩「headless 结束 exit=-1 0s」），整条无人值守链全断。
+// 依次找：显式 DSH_BASH → profile 包 → Git for Windows 自带 bash → PATH 里的 bash。
+const BASH_CANDIDATES = [
+  process.env.DSH_BASH,
+  path.join(HOME, '.dsh', 'profiles', 'desktop', 'node_modules', '@dsh-ops', 'bash-win32-x64', 'bin', 'bash.exe'),
+  'C:/Program Files/Git/bin/bash.exe',
+  'C:/Program Files/Git/usr/bin/bash.exe',
+].filter(Boolean);
+const BASH = BASH_CANDIDATES.find((p) => existsSync(p)) ?? BASH_CANDIDATES[0];
+if (!existsSync(BASH)) log(`⚠ 找不到 bash（${BASH}）：headless 将无法启动，请设 DSH_BASH`);
 const ASKPASS = process.env.DSH_ASKPASS || path.join(SECRETS_DIR, 'askpass.sh');
 const REPO_DIR = REPO_DIR_RAW;
 const WT_ROOT = process.env.DSH_WORKTREES || path.join(path.dirname(REPO_DIR), '.worktrees');
