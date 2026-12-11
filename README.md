@@ -25,3 +25,5 @@ commit -> CI gate -> tag v* -> GitHub Release with artifact
 | [`docs/cost-model.md`](docs/cost-model.md) / [`docs/cost-report.md`](docs/cost-report.md) | 计价口径与成本报表（自动报表在 `.logs/cost-report.md`，`docs/` 里那份是手工快照） |
 
 一条命令起常驻：`node ci/dispatch.mjs --ensure`；开单用 GitHub 的 `自动化任务` 模板。
+
+<!-- smoke-e2e: dispatch 全链验证 2026-12-11 -->
