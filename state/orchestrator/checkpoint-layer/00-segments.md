@@ -44,9 +44,20 @@
 ## land.sh witness 自动补签段（11:00，issue #267）
 
 - 根因：补签原来在推送后，3/5 验签要求 HEAD 先被覆盖——顺序倒置导致拒推；一天 eval-13 红三次同一根因
-- 修复链（5 笔 follow-up）：补签移到提交后（BASE_PRE=提交前 main）→ 注册 dispatch-ed25519 公钥进 governance/keys（链 key_id 与 keyring dispatch-20261108 同钥不同 id）→ WITNESS_KEY 只内联两步（全局导出污染 verify.sh 链状态敏感测试 fail=2）→ witness-cli skipped const→let（重复回填 TypeError 崩，幂等路径补回归测试）→ bless 基线
-- 冒烟实测：门禁 fail 0、提交后 LOG ✓ 已签、3/5 VERDICT: PASS；推送被 github.com:443 网络阻断（api.github.com 可达，非脚本问题）
-- eval-25 收录（幂等守卫）；评测两遍一致 ALL_PASS（102549→…→105910 三连稳）
+- 修复链（7 笔 follow-up，全部实测）：
+  1. 补签移到提交后（b7ddb76）→ 后又改为**无条件跑**（脚本外已提交路径整段跳过）
+  2. 注册 dispatch-ed25519 公钥进 governance/keys（链 key_id 与 keyring 同钥不同 id）
+  3. WITNESS_KEY 只内联两步（全局导出污染 verify.sh 链状态敏感测试 fail=2）
+  4. witness-cli skipped const→let（重复回填 TypeError 崩，补幂等回归测试）
+  5. 补签范围改远端基线..HEAD（BASE_PRE 在脚本外提交路径恒空）
+  6. witness 私钥路径 cygpath -w（MSYS /d/... 被 Windows node 解析成 D:\d\... ENOENT）
+  7. 传给 git 的路径统一 Windows 形式 + push 显式 refspec main:main
+     （MSYS 只在 argv 自动转换路径，环境变量不转换 → GIT_ASKPASS spawn 失败）
+- 终态实测：门禁 fail 0 → LOG ✓ 已签 → 3/5 VERDICT: PASS → GitHub main=21e3c1f →
+  Gitee 镜像 d41fb73..21e3c1f；工作树干净；评测两遍 ALL_PASS 一致
+- 期间 github.com:443 间歇性不可达（Connection reset / Failed to connect），
+  ls-remote 通而 push 不通是常态——重试 land.sh 即推上，不要改脚本
+- eval-25 收录（幂等守卫）；评测三连稳 ALL_PASS
 
 ## 命令池（只许取自本台账 acceptance，禁现场生成）
 
@@ -65,5 +76,8 @@
 - witness 链 key_id 与 governance/keys 的 key_id 可以不同（同钥不同 id）——按 key_id 解析会 unknown-key，注册公钥时两处都要对齐
 - 全局导出 DSH_WITNESS_KEY 会污染 verify.sh 里链状态敏感测试（拿真密钥走错分支 fail=2）——只内联传
 - backfill 幂等路径（已覆盖跳过）曾因 `const skipped++` 直接 TypeError——跳过分支也要有测试
-- github.com:443 偶发不可达（api.github.com 可达）——推送失败先查网络再查脚本
+- github.com:443 偶发不可达（api.github.com 可达）——推送失败先查网络再查脚本；ls-remote 通而 push 不通是间歇性故障，重试 land.sh 即推上
+- 补签范围要「远端基线..HEAD」不是「提交前 main..HEAD」：land.sh 常被脚本外单独调用，那条路径 main==HEAD 范围恒空（#267 实测踩两次）
+- MSYS /d/... 只在 argv 自动转换，环境变量不转换：喂 Windows 程序的路径（node 读私钥、git spawn askpass）必须 cygpath -w（#267 follow-up6/7）
+- push 要显式 refspec main:main：非交互 shell 无 refspec 时 git 解析远端分支走凭据提示，GIT_ASKPASS 被绕过（could not read Username）
 - eval 任务文件格式必须 `- 验收命令: \`…\``（YAML 行），bash 代码块 CMD_RE 抽不到 → exit 127
