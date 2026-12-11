@@ -6,18 +6,28 @@
 //
 // 纯函数 export + main 守卫（ci/plan.mjs L220 惯例）；原子写（tmp+rename），
 // 中途失败不留半截文件；恢复读取显式检测 NUL 字节（node 的 utf8 解码不抛错）。
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CHECKPOINTS_DIR = join(ROOT, 'state', 'orchestrator', 'checkpoints');
 const REQUIRED_SECTIONS = ['目标', '已验证事实', '死路清单', '下一步', '验收命令'];
+// Windows 保留设备名：--slug con 会在写文件时以难读错误失败，入口就拒。
+const RESERVED_SLUGS = new Set([
+  'con', 'prn', 'aux', 'nul',
+  ...Array.from({ length: 9 }, (_, i) => `com${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `lpt${i + 1}`),
+]);
 
 // slug 只许字母数字下划线：文件名注入面（../、空格、扩展名 tricks 全挡）。
 export function validateSlug(slug) {
   if (typeof slug !== 'string' || !/^[A-Za-z0-9_-]+$/.test(slug)) {
     throw new Error(`slug 必须是字母数字下划线组合：${JSON.stringify(slug)}`);
+  }
+  if (RESERVED_SLUGS.has(slug.toLowerCase())) {
+    throw new Error(`slug 是 Windows 保留名：${JSON.stringify(slug)}`);
   }
 }
 
@@ -26,12 +36,22 @@ export function checkpointPath(slug) {
   return join(CHECKPOINTS_DIR, `${slug}.md`);
 }
 
-// --verify 多行（\n 分隔）按行拆；空行丢弃。
+// --verify 多行（\n 分隔）按行拆；空行丢弃；同样拒 ### 开头。
 export function splitVerify(verify) {
   return String(verify ?? '')
     .split('\n')
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(contentLine);
+}
+
+// 用户内容不得以 ### 开头：否则会被解析器当节头，节结构被注入/截断。
+function contentLine(s) {
+  const line = String(s ?? '');
+  if (/^###\s/.test(line)) {
+    throw new Error(`内容行不得以 ### 开头（会被当节头）：\n${line}`);
+  }
+  return line;
 }
 
 export function buildCheckpoint({ slug, target, verified, dead, next, verify, exitCode = 0 }) {
@@ -43,16 +63,16 @@ export function buildCheckpoint({ slug, target, verified, dead, next, verify, ex
     `# exit: ${exitCode}`,
     '',
     '### 目标',
-    ...String(target ?? '').split('\n').filter((l) => l.trim()),
+    ...String(target ?? '').split('\n').filter((l) => l.trim()).map(contentLine),
     '',
     '### 已验证事实',
-    ...String(verified ?? '').split('\n').filter((l) => l.trim()),
+    ...String(verified ?? '').split('\n').filter((l) => l.trim()).map(contentLine),
     '',
     '### 死路清单',
-    ...String(dead ?? '').split('\n').filter((l) => l.trim()),
+    ...String(dead ?? '').split('\n').filter((l) => l.trim()).map(contentLine),
     '',
     '### 下一步',
-    ...String(next ?? '').split('\n').filter((l) => l.trim()),
+    ...String(next ?? '').split('\n').filter((l) => l.trim()).map(contentLine),
     '',
     '### 验收命令',
     ...splitVerify(verify),
@@ -61,12 +81,18 @@ export function buildCheckpoint({ slug, target, verified, dead, next, verify, ex
   return lines.join('\n');
 }
 
-// 原子写：临时文件 + rename。rename 在同目录内是原子的（Windows/POSIX 均成立），
-// 任何一步失败都不留半截文件。
+// 原子写：随机 tmp 名（防同 slug 并发互踩与 symlink 预置劫持）＋ rename。
+// rename 在 POSIX 同目录内原子；Windows 上目标被占用（读方/杀软）时 renameSync 抛
+// EPERM/EBUSY——失败即删 tmp 再抛：目标文件永远不会半截，tmp 残留也清掉。
 export function atomicWrite(filePath, content) {
-  const tmp = `${filePath}.tmp`;
+  const tmp = `${filePath}.${randomUUID()}.tmp`;
   writeFileSync(tmp, content, 'utf8');
-  renameSync(tmp, filePath);
+  try {
+    renameSync(tmp, filePath);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 export function writeCheckpoint({ slug, target, verified, dead, next, verify, exitCode }) {
@@ -149,8 +175,11 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a.startsWith('--')) {
       const key = a.slice(2);
-      const val = argv[i + 1] ?? '';
-      out[key] = val;
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        throw new Error(`--${key} 缺少值（下一项不是值或没有下一项）`);
+      }
+      out[key] = next;
       i += 1;
     }
   }
@@ -164,6 +193,11 @@ function main() {
     if (cmd === 'write') {
       const { slug } = args;
       if (!slug) throw new Error('--slug 必填');
+      let exitCode = 0;
+      if (args.exit !== undefined) {
+        exitCode = Number(args.exit);
+        if (!Number.isInteger(exitCode)) throw new Error(`--exit 必须是整数：${JSON.stringify(args.exit)}`);
+      }
       const file = writeCheckpoint({
         slug,
         target: args.target,
@@ -171,7 +205,7 @@ function main() {
         dead: args.dead,
         next: args.next,
         verify: args.verify,
-        exitCode: args.exit !== undefined ? Number(args.exit) : 0,
+        exitCode,
       });
       console.log(`written: ${file}`);
     } else if (cmd === 'resume') {
@@ -190,6 +224,15 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+if (process.argv[1]) {
+  // realpath 对齐：经 symlink/junction 启动时 argv[1] 与 import.meta.url 不等会静默不执行。
+  let arg1 = process.argv[1];
+  try {
+    arg1 = realpathSync(arg1);
+  } catch {
+    // 拿不到 realpath 时退回原样比对
+  }
+  if (import.meta.url === pathToFileURL(arg1).href) {
+    main();
+  }
 }

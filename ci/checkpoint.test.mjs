@@ -101,6 +101,36 @@ test('list 列出检查点且不含临时文件', () => {
   assert.ok(!r.out.includes('.tmp'), 'list 不应出现 .tmp 残留');
 });
 
+test('内容行以 ### 开头：write 拒绝（防节结构注入）', () => {
+  const r = cli('write', '--slug', SLUG, '--target', '### 目标被劫持');
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /###/u);
+});
+
+test('--exit 非整数：write 拒绝', () => {
+  const r = cli('write', '--slug', SLUG, '--target', 't', '--exit', 'abc');
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /整数/u);
+});
+
+test('--exit 整数往返：文件头 # exit 与写入一致', () => {
+  const r = cli('write', '--slug', SLUG, '--target', 't', '--exit', '7');
+  assert.equal(r.code, 0, r.err);
+  assert.match(readFileSync(CP, 'utf8'), /^# exit: 7$/m);
+});
+
+test('Windows 保留名 slug：write 拒绝', () => {
+  const r = cli('write', '--slug', 'con', '--target', 't');
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /保留名/u);
+});
+
+test('flag 后无值（--target --dead x）：拒绝且静默丢数据不发生', () => {
+  const r = cli('write', '--slug', SLUG, '--target', '--dead', 'x');
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /缺少值/u);
+});
+
 test('纯函数：buildCheckpoint 文件头 + splitVerify 多行拆分', async () => {
   const { buildCheckpoint, splitVerify } = await import('./checkpoint.mjs');
   assert.deepEqual(splitVerify('cmd a\ncmd b\n\ncmd c'), ['cmd a', 'cmd b', 'cmd c']);
@@ -118,6 +148,6 @@ test('纯函数：parseCheckpoint 拒绝 NUL 与缺节', async () => {
 });
 
 test.after(() => {
+  // 只删本测试建的文件：目录里若有真实检查点，回归不得连坐删除（评审中危）。
   rmSync(CP, { force: true });
-  rmSync(join(HERE, '..', 'state', 'orchestrator', 'checkpoints'), { recursive: true, force: true });
 });

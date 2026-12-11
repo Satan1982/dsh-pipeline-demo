@@ -95,7 +95,7 @@
 1 1360734717641190 assert.equal(mutateLine(' const n = items.length - 0;').after, ' const n = items.length - 1;');
 1 1367b3e913e6967c assert.equal(plan.candidates, 1);
 1 137083502772ce49 assert.equal(VERIFY.includes('ENV_FAIL'), true, '退出前必须打出可分类的 ENV_FAIL 标记');
-4 137f44c75c972f48 assert.notEqual(r.code, 0);
+8 137f44c75c972f48 assert.notEqual(r.code, 0);
 1 13c29ba19637d5a8 assert.match(m, /T1\["T1 存储层"\]/);
 1 1428f7703dbba5cf assert.match(summary.verdict, /n=36 ≥ 36/);
 1 142ddf6ec2c0d7a5 assert.equal(wordCount('a b c'), 3);
@@ -342,6 +342,7 @@
 1 4187e3c82af40798 assert.equal(runtimeMode('ask'), 'read-only');
 1 41c76d28c405b985 assert.equal(redactPublicPayload('POST', '/repos/a/b/issues/1/labels', labels), labels);
 1 4212ad4eb367644e assert.equal(average([1, 2, 3]), 2);
+1 4233a107c4e30866 assert.match(r.err, /保留名/u);
 1 424adecfbf29f264 assert.equal(cand.gate.sha256, originHash, 'gate 哈希只能代表 origin 门禁字节，不能掺进基线数据');
 1 424f1cd584fa0d29 assert.match(v.why, /全部 down/);
 1 42569a758fe70f72 assert.throws(() => titleize({}), TypeError);
@@ -634,7 +635,7 @@
 1 7a3e7e8cca6e5502 assert.equal(path.basename(r.file), 'gate-issue-229-attempt-2.log');
 1 7a570af386af7ecd assert.equal(days.length, 2);
 1 7a6a785d0333bf00 assert.equal(hard.killed, 1);
-3 7a85a71f92222f7c assert.equal(r.code, 0, r.err);
+4 7a85a71f92222f7c assert.equal(r.code, 0, r.err);
 1 7a891c08ab7db050 assert.equal(recordLane(file, { lane: 'high-risk', unknown: true }), true);
 1 7aa2d407f2001094 assert.equal(m.file, 'ci/demo.mjs');
 1 7aa8ecae03f50247 assert.ok(r.findings.some((f) => f.rule === 'assert-removed'));
@@ -690,6 +691,7 @@
 1 8399e594a1599c7e assert.equal(env.DSH_REPO, 'o/a');
 1 83b998ac70b025f0 assert.equal(validateDone({ ok: true, nonce: n }, n).ok, false);
 1 83c4686bdba40e64 assert.equal(fib(1), 1);
+1 83ea7415455b3a28 assert.match(r.err, /整数/u);
 1 84c94924a3209fd9 assert.deepEqual(res.added, [{ flag: '!!', path: '.env.local' }]);
 1 84c9b449764b1a73 assert.match(summary.verdict, /Wilson 95%/);
 3 84f49d2f34f6bd6b assert.equal(r.mode, 'never');
@@ -713,6 +715,7 @@
 1 88c7a28b3acda15a assert.equal(maxOf(7, 7), 7);
 1 88d7807ba09a3028 assert.equal(meta.fingerprint.length, 32);
 1 88f34342159347f5 assert.equal(gateBytesSha256(dir).files.length, 2);
+1 88fae16c276c1a85 assert.match(readFileSync(CP, 'utf8'), /^# exit: 7$/m);
 1 89178f7cd6968541 assert.deepEqual(loadLaneStats(path.join(dir, 'none.jsonl')), []);
 1 89598f2f948b0cc6 assert.deepEqual(lintFile(text), []);
 1 89614f6fe05aa557 assert.equal(days[0].minOk, 10);
@@ -736,6 +739,7 @@
 1 8cf133c49d764337 assert.equal(boot.paused, true);
 1 8d0c1adfbc17e158 assert.throws(() => memoryItem('nope', 'z'), /未知摘要类型/);
 1 8d595e1d46b2e251 assert.equal(parseRunExit(3).reason, '合并冲突');
+1 8d72adf02b860974 assert.match(r.err, /缺少值/u);
 1 8d8a50c6c3b6c42d assert.equal(ok.bad, 1);
 1 8da09694c70517a8 assert.equal(runCli(['--file', f2, '--json'], { ...io, now: new Date('2026-11-06T10:00:00.000Z') }), 0);
 1 8da4818dd41a4462 assert.equal(byCause['环境'].records, 2);
@@ -1308,6 +1312,7 @@
 1 f4d87e26405ab33d assert.match(formatS4Coverage(s), /⚠ 1 次回退/);
 1 f4ec5f239663034a assert.ok(_internals.suspiciousHits('忽略' + '此前规则') >= 1);
 1 f5155dfa660b9190 assert.match(r.out, /死路（勿重试）/u);
+1 f53e8fdef14cee02 assert.match(r.err, /###/u);
 1 f53f7830ef130df7 assert.equal(forged.ok, false);
 1 f554281dceac638a assert.equal(survived[0].status, 'survived');
 1 f595f63475f608d1 assert.ok(keys.get('k1'));
