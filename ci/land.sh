@@ -34,9 +34,11 @@ fi
 
 GIT=${DSH_GIT:-"C:/Program Files/Git/cmd/git.exe"}
 SECRETS=${DSH_SECRETS_DIR:-$(dirname "$ROOT")/.secrets}
-# witness 密钥（验签 3/5 与补签 4.5/5 共用）：只在这两步内联传，不全局导出——
+# witness 密钥（验签 3/5 与补签共用）：只在这两步内联传，不全局导出——
 # 全局导出会让 verify.sh 里的链状态敏感测试（trust-verify 的 attestCommit/main --mirror）拿到真密钥走错分支
 WITNESS_KEY=${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}
+# Git Bash 的 /d/... 路径喂给 Windows 版 node 会被解析成 D:\d\...（ENOENT）——统一转 Windows 路径
+WITNESS_KEY_WIN=$(cygpath -w "$WITNESS_KEY" 2>/dev/null || echo "$WITNESS_KEY")
 REMOTE=${DSH_LAND_REMOTE:-https://github.com/Satan1982/dsh-pipeline-demo.git}
 SSH_REMOTE=${DSH_LAND_SSH_REMOTE:-ssh://git@ssh.github.com:443/Satan1982/dsh-pipeline-demo.git}
 
@@ -82,7 +84,7 @@ if ! "$GIT" rev-parse --verify -q "$BASE" >/dev/null; then
   BASE=main
 fi
 if [ -f ci/trust/witness-cli.mjs ]; then
-  DSH_WITNESS_KEY="$WITNESS_KEY" \
+  DSH_WITNESS_KEY="$WITNESS_KEY_WIN" \
     node ci/trust/witness-cli.mjs backfill --from "$BASE" --to HEAD || \
     echo "witness 补签失败（继续，但 3/5 验签会拒绝推送）" >&2
 fi
