@@ -36,6 +36,11 @@
 - follow-up 已落地：doc-drift 探针接入 maybeDistill 每日 job（9a4e50c，exit 1 只报不 gate）；repo-map.md 行数断言随改随修实证（3184→3189）
 - 教训：land 链里 witness 补签不能忘——两次 eval-13 红都因新提交未签（backfill 后复绿）；verify.mjs 打印的是 witness 记录哈希不是 commit sha（排查时别被带偏）
 
+## eval 扩容段（10:28，issue #266）
+
+- 三评测任务（纯回归守卫，代码已存在）：eval-22 权限档矩阵（permission-policy 26 测试）、eval-23 witness 链分段（witness-cli verify-segment/gaps）、eval-24 dispatch 单实例守卫冒烟（--dry-run，实测常驻调度器存在直接退出 exit 0）
+- 三条验收命令实测 exit 0；任务集 19→22；verify PASS + 评测两遍一致
+
 ## 命令池（只许取自本台账 acceptance，禁现场生成）
 
 - `node --test ci/checkpoint.test.mjs`
