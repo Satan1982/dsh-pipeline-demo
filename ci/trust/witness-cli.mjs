@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attestCommit, defaultChainFile, findCover, readChain } from './verify.mjs';
+import { attestCommit, findCover, readChain, resolveChainFile } from './verify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // 操作对象 = 当前工作目录（CLI 从仓根跑即仓根；测试用临时仓 cwd 注入）。
@@ -52,7 +52,7 @@ function parseArgs(argv) {
 function backfill(args) {
   const from = args.from ?? usage();
   const to = args.to ?? 'HEAD';
-  const chainFile = defaultChainFile(repoDir);
+  const chainFile = resolveChainFile(repoDir);
   const key = resolveKey();
   if (!key.privateKeyPath) { console.error('缺私钥：设置 DSH_WITNESS_KEY 或 DSH_SECRETS_DIR + DSH_WITNESS_KEY_ID'); process.exit(2); }
   const original = git(['rev-parse', 'HEAD']).trim();

@@ -41,6 +41,13 @@ export function defaultChainFile(repoDir) {
   return path.join(repoDir, '.logs', CHAIN_BASENAME);
 }
 
+// 链文件解析（issue #261）：DSH_WITNESS_FILE 优先（land.sh 的 --chain 同源），
+// 缺省落 repoDir 本地链。不统一时签名与验签各写各的链，跨 worktree 签名要手并链。
+export function resolveChainFile(repoDir) {
+  const env = process.env.DSH_WITNESS_FILE;
+  return env ? path.resolve(env) : defaultChainFile(repoDir);
+}
+
 function git(repoDir, args) {
   return execFileSync(GIT_BIN, ['-c', 'credential.helper=', ...args], {
     cwd: repoDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000, windowsHide: true,
@@ -131,7 +138,7 @@ export function loadSigner(privateKeyPath, keyId = null) {
 // 签发「本次提交 + 门禁执行」的证据。工作树不干净 → 拒签（fail-closed）。
 // privateKeyPath 缺省不签名（旧哈希链 L2）；由 dispatch 用 DSH_WITNESS_KEY 打开。
 export function attestCommit({
-  repoDir, issue, stdout = '', gateBytes, chainFile = defaultChainFile(repoDir),
+  repoDir, issue, stdout = '', gateBytes, chainFile = resolveChainFile(repoDir),
   privateKeyPath = process.env.DSH_WITNESS_KEY ?? null,
   keyId = process.env.DSH_WITNESS_KEY_ID ?? null,
 }) {

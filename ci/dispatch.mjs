@@ -740,6 +740,26 @@ async function mapPool(items, limit, fn) {
   return results;
 }
 
+// #260：预算耗尽/失败后 worktree 直接 remove --force，近失实现（agent 写一半的代码）无 salvage 路径。
+// 修：删除前把工作区内容搬进 .worktrees/salvage/<tag>/（untracked + tracked 改动全保），
+// git 登记照常 remove（目录已搬走 git 报 missing——调用点 .catch 已吞），lead 接管从 salvage 取。
+function salvageWorktree(wt, tag) {
+  try {
+    if (!existsSync(wt)) return;
+    const st = spawnSync(GIT, ['-c', 'credential.helper=', 'status', '--porcelain'], { cwd: wt, encoding: 'utf8', windowsHide: true });
+    if (!st.stdout || !st.stdout.trim()) return; // 干净 checkout 不值得留
+    const dest = path.join(path.dirname(wt), 'salvage', `${tag}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    mkdirSync(dest, { recursive: true });
+    for (const ent of readdirSync(wt)) {
+      if (ent === '.git') continue; // 指针文件指向主仓登记，搬过去是废的
+      renameSync(path.join(wt, ent), path.join(dest, ent));
+    }
+    log(`📦 salvage：${wt} 的未提交内容搬到 ${dest}（lead 接管时从这取）`);
+  } catch (e) {
+    log(`salvage 失败（不阻断删除）：${String(e.message).slice(0, 120)}`);
+  }
+}
+
 // .git/worktrees 与 refs 不是并发安全的，worktree 的建删必须串行
 let wtLock = Promise.resolve();
 function locked(fn) {
@@ -1975,6 +1995,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     }
     await failTask(issue, `${MAX_ATTEMPTS} 次尝试均失败。\n\n最后一次错误：\n${reason}`);
   } finally {
+    salvageWorktree(wt, `issue-${issue.number}-a${attempt}`);
     await locked(() => git(['worktree', 'remove', '--force', wt])).catch(() => {});
   }
 }
@@ -2331,6 +2352,7 @@ ${logText.slice(-8000)}
       log(`${tag} 修复被环境挡住（不记失败指纹、不报成代码失败）：${String(e.message).split('\n')[0]}`);
     }
   } finally {
+    salvageWorktree(wt, `issue-${issueN}-ci-retry`);
     await locked(() => git(['worktree', 'remove', '--force', wt])).catch(() => {});
   }
 }
@@ -2496,6 +2518,7 @@ async function rebaseAgentBranch(pr, issueN) {
     if (e?.env === true) log(`${tag} 自动 rebase 被环境挡住（不判失败）：${String(e.message).split('\n')[0]}`);
     else log(`${tag} 自动 rebase 出错：${String(e.message).split('\n')[0]}`);
   } finally {
+    salvageWorktree(wt, `pr-${pr.number}-rebase`);
     await locked(() => git(['worktree', 'remove', '--force', wt])).catch(() => {});
   }
 }
