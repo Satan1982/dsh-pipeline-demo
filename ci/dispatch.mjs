@@ -2641,6 +2641,11 @@ async function maybeDistill() {
       cwd: REPO_DIR, timeout: 120000, env: { ...scrubbedEnv(), PATH: CHILD_PATH },
     });
     log(`[cost] 成本报表 exit=${cr.code} ${(cr.out || '').trim().slice(0, 160)}`);
+    // 文档语义漂移探针（#265）：docs 里的行数断言/命令调用机械核验，exit 1=有漂移（只报不 gate）
+    const dd = await run(process.execPath, [path.join(REPO_DIR, 'ci', 'doc-drift.mjs')], {
+      cwd: REPO_DIR, timeout: 120000, env: { ...scrubbedEnv(), PATH: CHILD_PATH },
+    });
+    log(`[doc-drift] 文档漂移探针 exit=${dd.code} ${(dd.out || '').trim().split(NL)[0]?.slice(0, 160) || ''}`);
     // 免费池健康：钱是次要的，池子挂了才是真的停工。每天把非 ok 的模型点名一次。
     try {
       const stats = registryStats(true);
