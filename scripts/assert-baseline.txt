@@ -38,6 +38,7 @@
 1 07d5cbd9a1de054a assert.equal(redactPublic(''), '');
 1 0813743c49625a68 assert.equal(SCRIPT.includes("auto) export DSH_PERMISSION_MODE=\"workspace-write\""), true, 'auto 应映射为 workspace-write');
 1 086792f86f1127ca assert.equal(summarize([{ result: 'warn' }, { result: 'fail' }]), 'fail');
+1 08f528fa9fe394f8 assert.equal(DISPATCH.includes('xing41Up'), false, '失效的 Xing4.1 探活应已移除');
 1 08f7ff1da03cd7f8 assert.equal(readFileSync(file, 'utf8'), original, '跑完必须还原文件');
 1 095659269aace4ba assert.match(formatRepoDrift(res), /creds-copy\.json/);
 1 09b835516d59744d assert.equal(days[0].last.ok, 30);
@@ -114,7 +115,6 @@
 3 160a1dc2184f87db assert.equal(runCli(['--bogus'], io), 2);
 1 165c4b0cd0e6613f assert.equal(isTrustedLabeler([], new Set(['writer']), '', true).ok, false);
 1 167eed46c447233d assert.equal(checkAssertDelta({ base: null, head: null }).result, 'skip');
-1 1698284612f6e091 assert.equal(DISPATCH.includes('TOKENPLUS_API_KEY'), true, 'Xing4.1 凭据占位应存在');
 1 169d4f2dfd1835cb assert.equal(r.decision, 'deny');
 1 16c7fd0739029d3b assert.equal(spend.unmetered, 0);
 1 16dbb8d54a843365 assert.ok(existsSync(CP));
@@ -249,12 +249,12 @@
 1 2e348edad02c362d assert.equal(isDue(e, T0 + 4 * MIN), false);
 1 2e554e9134116eb1 assert.match(v.why, /云端可用/);
 1 2f121b96683ee14d assert.ok(r.findings.some((f) => f.rule === 'dependency-added'));
+1 2f2261d12a335a71 assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '主档模型应为 Qwen4');
 1 2f4d9dff94e1c0bb assert.equal(summary.pass3, 1);
 1 2f871cef9defb25b assert.equal(isFreePoolDown('dsh: QUOTA: 429: {"message":"insufficient balance"}'), true);
 1 2f87fa8c7da5b573 assert.equal(spend.unmetered, 2);
 1 2f8c67b3dbef8eb4 assert.ok(CAUSES.includes('未知'), '未知也是合法归因，不能当空串处理');
 1 2fa052c9e2f94fc1 assert.deepEqual(staleTargets(stats), ['s1', 's2', 'u1']);
-1 2fd7ad41297cb0d8 assert.equal(DISPATCH.includes('readRegCredential'), true, '注册表凭据第三来源应存在');
 1 2fdce820d8095e9f assert.equal(formatFirstError({ found: true, test: 'add', file: 'src/index.test.js', line: 5 }), 'add @ src/index.test.js:5');
 1 3010d3c18cbd90b4 assert.equal(miss.length, REQUIRED_LABELS.length);
 1 30ab284c62966499 assert.equal(r.via, undefined);
@@ -290,7 +290,6 @@
 1 358dabdaa657515f assert.equal(tasks.length, 4);
 1 35bcc6e7344c73ed assert.match(readFileSync(audit, 'utf8'), /scripts\/verify\.sh/);
 1 35d945c6b041b54e assert.match(formatDrift(d), /一致/);
-1 361cc2c062ebe4cc assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata 备用 patch 生成函数应存在');
 1 3660c169b3c2dbc9 assert.deepEqual(counts, { ok: 2, stale: 1, suspect: 1, unknown: 1, down: 1, other: 1, total: 7 });
 1 36adcb5d07ac7b37 assert.throws(() => shout(123), TypeError);
 1 36c45d97049a74aa assert.equal(entries.length, 2);
@@ -560,6 +559,7 @@
 1 692a5820dd520fa2 assert.ok(Math.abs(spend.cny - 1.3) < 1e-9);
 5 698af44bab3510e1 assert.equal(bad.ok, false);
 1 699c1e4a332d79ea assert.equal(extractAssertions(text, 'manual.md').length, 1);
+1 69b20bdf2e52a114 assert.equal(DISPATCH.includes('api.tokenplus.cn'), false, '失效的 tokenplus 上游不应再出现在路由里');
 1 69f48a76140f793c assert.deepEqual(splitCommands(' npm test\r\n\r\n# 说明\necho ok '), ['npm test', 'echo ok']);
 1 6a4bf65ab6ba7bfd assert.equal(a.firstDayMedian, 91);
 1 6a50fe2bea4cc70d assert.deepEqual(offenders, [], '硬编码 git 路径且无 env 覆盖/fallback（#275 盲区扩面）：\n' + offenders.join('\n'));
@@ -682,6 +682,7 @@
 1 7ee31cde6f8a977d assert.equal(poolTrend([{ ok: 5 }]), null);
 1 7f1005bbdd172666 assert.equal(truncateWords('a b c d', 2), 'a b');
 1 7f720d3619def8f1 assert.equal(run, EXIT_OK);
+1 7f829d85abc98145 assert.equal(DISPATCH.includes('writeXing41Patch'), false, '失效的 Xing4.1 patch 生成函数应已移除');
 1 7fbacc4efaaa10f0 assert.equal(isPublicWritePath('/repos/a/b/pulls/9'), false);
 1 7fbf7f3324fdb3c5 assert.equal(s.kept.length, 2);
 1 7fc112f0f6d3d9b8 assert.ok(out.endsWith('</untrusted-issue>'));
@@ -715,7 +716,6 @@
 3 84f49d2f34f6bd6b assert.equal(r.mode, 'never');
 1 85025ff8016492fa assert.ok(rec.why.endsWith('…'));
 1 850a84c28606eeb6 assert.deepEqual(extractAssertions(text, 'design-2026-10-21.md'), []);
-1 850b1504af50d424 assert.equal(DISPATCH.includes('api.tokenplus.cn'), true, '主档上游应为 tokenplus');
 1 852eee1aac5af5ff assert.deepEqual(got, [{ n: 12, dir: 'issue-12' }]);
 1 85324757616a98cd assert.equal(r.via, 'acl');
 1 85781e5434cfbe19 assert.match(bad.reason, /验收/);
@@ -758,7 +758,6 @@
 1 8ca2b5ead46139c3 assert.deepEqual(nums, [3, 1, 2]);
 1 8cf133c49d764337 assert.equal(boot.paused, true);
 1 8d0c1adfbc17e158 assert.throws(() => memoryItem('nope', 'z'), /未知摘要类型/);
-1 8d50c6660b527e35 assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '备用模型应为 Qwen4');
 1 8d595e1d46b2e251 assert.equal(parseRunExit(3).reason, '合并冲突');
 1 8d72adf02b860974 assert.match(r.err, /缺少值/u);
 1 8d8a50c6c3b6c42d assert.equal(ok.bad, 1);
@@ -884,6 +883,7 @@
 1 a18ca483e9b6b2a2 assert.equal(absValue(3), 3);
 1 a196f516d59ab5d5 assert.equal(merged.tier, 'free');
 1 a1c247c4c50ab4eb assert.ok(findings[0].actual.includes('--zzz'));
+1 a1ded6ab5a9f2228 assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata 主档 patch 生成函数应存在');
 1 a1faee731d57aaa6 assert.equal(r.event, null);
 1 a222795c5d5e90f8 assert.deepEqual(r.unknown, ['--bogus']);
 1 a25fc61ee273c269 assert.equal(r.skipped, 'no-webhook');
@@ -1100,7 +1100,6 @@
 1 c7714e1a5392182c assert.throws(() => truncateWords('a b', -1), RangeError);
 1 c7b3ff710bcfea6a assert.equal(days[1].medianOk, 40);
 1 c7e46a750c7c2f8f assert.deepEqual(parseSumArgs(['--month', '2026-10', '--file', 'ledger.json']), { month: '2026-10', file: 'ledger.json' });
-1 c80403d13dcde7d9 assert.equal(DISPATCH.includes('writeXing41Patch'), true, 'Xing4.1 主档 patch 生成函数应存在');
 1 c8300230c3604873 assert.ok(!redactPublic('jwt ' + JWT).includes(JWT));
 1 c84c9e9a7516766d assert.equal(stale[0].dirty, true);
 1 c873806b5ca1fb78 assert.equal(staleLimitMs('serve', { staleMs: STALE, beatStaleMs: 10 * MIN }), 10 * MIN);
@@ -1222,7 +1221,6 @@
 1 db0f4120c0c168c3 assert.match(r.err, /slug/u);
 1 db92ba39c0750391 assert.equal(minOf(5, 5), 5);
 1 db94cd88c16bfc86 assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata patch 生成函数应存在');
-1 dc0adf41401390cd assert.equal(DISPATCH.includes('teleai/xing4.1-preview:free'), true, '主档模型应为 Xing4.1');
 1 dc15c1724a51fe51 assert.deepEqual(auditWorktrees({}), []);
 1 dc20b1d3e7b932ec assert.equal(ok.problem, null);
 1 dccbf7a88f36bc66 assert.equal(s.n, 4);
@@ -1297,6 +1295,7 @@
 1 eb80d76d1aae398d assert.equal(divide(10, 2), 5);
 1 ebadaf62586e3f7d assert.ok(payload.description && payload.description.length > 0);
 1 ebc909946ec9d173 assert.ok(sig.length <= 600);
+1 ebe4cf764db22789 assert.equal(DISPATCH.includes('teleai/xing4.1-preview'), false, '已下架的 Xing4.1 模型不应再出现在路由里');
 2 ebe6a40e7a705476 assert.match(body, /#42/);
 1 ec025fed4d485969 assert.deepEqual(probeArgv(['a'], { includePaid: true }), ['--only', 'a', '--include-paid', '--quiet']);
 1 ec109741ecffdee7 assert.throws(() => parseAddArgs(['--date', '2026-10-01', '--amount', ' ']), TypeError);
@@ -1342,7 +1341,6 @@
 1 f17f1b784135241a assert.match(r.err, /必须节/u);
 1 f184298a400c329d assert.match(text, /ok 1 - 有输出/);
 1 f1c718d5d3e5f8e7 assert.equal(typeof body.description, 'string');
-1 f256b251e30c0a6c assert.equal(DISPATCH.includes('xing41Up'), true, 'Xing4.1 探活函数应存在');
 1 f27c6af079a31a5b assert.match(body.text, /\[流水线 #88\] 任务失败/);
 1 f29d44d9f07dde95 assert.equal(fenceUntrusted(null), '<untrusted-issue label="data">\n\n</untrusted-issue>');
 1 f2f9789aa4fab65e assert.match(section, /快照不可用/);
@@ -1433,3 +1431,4 @@
 1 ff3ef47e1ae4ea4d assert.equal(summary.canClaim, true);
 1 ff8cc7f5561f314c assert.equal(isDue(e, T0 + 5 * MIN), true);
 1 ffba0603eac88160 assert.equal(decide(undefined, []).mode, 'ask');
+1 ffeeb1544e1c841f assert.equal(DISPATCH.includes('readRegCredential'), true, '付费路由的注册表凭据来源应保留');

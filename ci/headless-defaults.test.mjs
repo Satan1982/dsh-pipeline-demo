@@ -44,19 +44,18 @@ test('默认不注入真 key：三把 key 的注入都关在 ALLOW_CREDS 分支�
   }
 });
 
-test('三级主备兜底：Xing4.1 主档 → Strata 备用 → 免费池兜底（2026-12-11 用户裁决）', () => {
-  // 2026-11-08 v3 曾删除本地档；#270 冒烟实测免费池三 attempt 全 TRANSPORT 中断，
-  // 用户裁决主档改 Xing4.1（tokenplus 免费档，实测可用），Strata 备用，免费池兜底。
-  assert.equal(DISPATCH.includes('writeXing41Patch'), true, 'Xing4.1 主档 patch 生成函数应存在');
-  assert.equal(DISPATCH.includes('xing41Up'), true, 'Xing4.1 探活函数应存在');
-  assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata 备用 patch 生成函数应存在');
+test('两级免费主备兜底：Strata 本地主档 → 免费池兜底（2026-12-20 用户裁决）', () => {
+  // 2026-12-20：TokenPlus 的 Xing4.1 免费档已下架，移除该探活与路由；
+  // 默认走 Strata 本地 Qwen4 主档，免费池兜底；付费路由的注册表凭据来源保留。
+  assert.equal(DISPATCH.includes('writeXing41Patch'), false, '失效的 Xing4.1 patch 生成函数应已移除');
+  assert.equal(DISPATCH.includes('xing41Up'), false, '失效的 Xing4.1 探活应已移除');
+  assert.equal(DISPATCH.includes('teleai/xing4.1-preview'), false, '已下架的 Xing4.1 模型不应再出现在路由里');
+  assert.equal(DISPATCH.includes('api.tokenplus.cn'), false, '失效的 tokenplus 上游不应再出现在路由里');
+  assert.equal(DISPATCH.includes('writeStrataPatch'), true, 'Strata 主档 patch 生成函数应存在');
   assert.equal(DISPATCH.includes('strataUp'), true, 'Strata 探活函数应存在');
-  assert.equal(DISPATCH.includes('teleai/xing4.1-preview:free'), true, '主档模型应为 Xing4.1');
-  assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '备用模型应为 Qwen4');
-  assert.equal(DISPATCH.includes('api.tokenplus.cn'), true, '主档上游应为 tokenplus');
+  assert.equal(DISPATCH.includes('qwen4-35b-a3b-ud-q4_k_xl'), true, '主档模型应为 Qwen4');
   assert.equal(DISPATCH.includes('STRATA_NOAUTH'), true, 'Strata 免 key 占位标记应存在');
-  assert.equal(DISPATCH.includes('TOKENPLUS_API_KEY'), true, 'Xing4.1 凭据占位应存在');
-  assert.equal(DISPATCH.includes('readRegCredential'), true, '注册表凭据第三来源应存在');
+  assert.equal(DISPATCH.includes('readRegCredential'), true, '付费路由的注册表凭据来源应保留');
   // LEMONADE 只允许出现在 SCRUB_ENV 凭据清洗正则里，不许有本地路由逻辑。
   assert.equal(DISPATCH.indexOf('LEMONADE') === DISPATCH.indexOf('LEMONADE_HOME_API_KEY'), true, 'LEMONADE 唯一出现处应是凭据清洗');
   for (const needle of ['headless-local.yml', '预热本地模型', '/health 预热']) {

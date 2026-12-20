@@ -23,7 +23,7 @@ import { readFileSync, existsSync } from 'node:fs';
 export const MODEL_ROUTES = {
   // 付费档（规则第 3 条 a）：DSH 设置里带 flash 的那档，走官方 API。
   // 付费档走 TokenPlus 聚合（用户 2026-12-06 指定替换失效的 deepseek 直连 key）。
-  'deepseek/deepseek-v4.1-flash-1017': { endpoint: 'https://api.tokenplus.cn/v1/chat/completions', cred: 'TOKENPLUS_API_KEY', paid: true },
+  'deepseek/deepseek-v4.1-flash-1214': { endpoint: 'https://api.tokenplus.cn/v1/chat/completions', cred: 'TOKENPLUS_API_KEY', paid: true },
   'deepseek/deepseek-v4-flash-0731': { endpoint: 'https://api.tokenplus.cn/v1/chat/completions', cred: 'TOKENPLUS_API_KEY', paid: true },
 
   'XingChenAGI/Xing4.0-29B': { endpoint: 'https://api.siliconflow.cn/v1/chat/completions', cred: 'SILICONFLOW_API_KEY', paid: false },
@@ -419,7 +419,7 @@ export function aggregateReviewers(reviewers, opts = {}) {
  * 切换这件事必须让人看见，调用方据此写日志 / PR body / 评论。
  */
 // 免费档给不出裁决时用的付费面板：按规范第 3 条先试「设置里那档 flash」。
-export const PAID_REVIEW_MODELS = (process.env.DSH_REVIEW_PAID_MODELS || 'deepseek/deepseek-v4.1-flash-1017')
+export const PAID_REVIEW_MODELS = (process.env.DSH_REVIEW_PAID_MODELS || 'deepseek/deepseek-v4.1-flash-1214')
   .split(',').map((x) => x.trim()).filter(Boolean);
 
 // 2026-12-06：默认免费评审模型从 siliconflow Xing4.0-29B（已下架）改走免费池

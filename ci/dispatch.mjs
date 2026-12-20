@@ -251,71 +251,6 @@ async function startTaskProxy(kind, tag) {
   return { ...proxy, patchFile, why: '' };
 }
 
-function writeXing41Patch() {
-  // 2026-12-11 用户裁决（实测后）：主档 teleai/xing4.1-preview:free（tokenplus 免费档，
-  // HKCU\Environment 注册表凭据），Strata 备用，免费池兜底。
-  const file = path.join(LOG_DIR, 'headless-model-xing41.generated.yml');
-  const yml = [
-    '# 调度器启动时按主档探活生成，不要手改。',
-    '- id: llm-pi-ai',
-    '  name: "@deepseek-ai/dsh-llm-pi-ai"',
-    '  config:',
-    '    providers:',
-    '      dsh-tokenplus:',
-    '        displayName: TokenPlus Xing4.1（主档）',
-    '        apiKeyEnv: TOKENPLUS_API_KEY',
-    '        api: openai-completions',
-    '        baseURL: https://api.tokenplus.cn/v1',
-    '        models:',
-    '          - id: teleai/xing4.1-preview:free',
-    '            name: Xing4.1-Preview（免费主档）',
-    // GUI 配置声明 1M 口径（2026-12-11 用户实测可跑）；保守取 262144 与 Strata 同档，避免 compaction 阈值虚高。
-    '            contextWindow: 262144',
-    '            maxTokens: 8192',
-    '            input:',
-    '              - text',
-    '              - image',
-    '        retryPolicy:',
-    '          mode: normal',
-    '          maxRetries: 4',
-    '          retryableCodes:',
-    '            - EMPTY_RESPONSE',
-    '            - MALFORMED_RESPONSE',
-    '            - QUOTA',
-    '            - RATE_LIMIT',
-    '            - SERVER',
-    // compactionThreshold：沿用 2026-12-06 阈值扫描结论（85% 档最优）。
-    '- id: dsh-compaction-basic',
-    '  name: "@deepseek-ai/dsh-compaction-basic"',
-    '  config:',
-    '    thresholdRatio: 0.85',
-    '- id: agent-default-model',
-    '  config:',
-    '    provider: dsh-tokenplus',
-    '    model: teleai/xing4.1-preview:free',
-  ].join(NL) + NL;
-  if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
-  writeFileSync(file, yml);
-  return file;
-}
-
-// Xing4.1 探活：凭据存在 + 一次最小 completion（2 token）通，才算主档可用。
-async function xing41Up() {
-  const key = readCredential('TOKENPLUS_API_KEY') || readRegCredential('TOKENPLUS_API_KEY');
-  if (!key) return false;
-  try {
-    const r = await fetch('https://api.tokenplus.cn/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: 'teleai/xing4.1-preview:free', messages: [{ role: 'user', content: 'ping' }], max_tokens: 2 }),
-      signal: AbortSignal.timeout(15000),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
 function writeStrataPatch() {
   // 2026-12-11 用户裁决：免费池不稳定（#270 冒烟三 attempt 全 TRANSPORT 中断），
   // 主档改指 Strata 本地 Qwen4（13305，无需 key、256K ctx、实测在线）。
@@ -440,21 +375,17 @@ function writeStrongPatch(model) {
 async function prepareStrongPatch() {
   if (process.env.DSH_HEADLESS_STRONG_PATCH) return STRONG_PATCH;
   try {
-    // 三级主备兜底（2026-12-11 用户裁决）：Xing4.1 主档 → Strata 本地备用 → 免费池兜底。
-    if (await xing41Up()) {
-      STRONG_PATCH = writeXing41Patch();
-      log('[strong-patch] 主档=Xing4.1（tokenplus 免费档）');
-      return STRONG_PATCH;
-    }
-    log('[strong-patch] Xing4.1 不可用，探 Strata');
+    // 两级免费主备（2026-12-20 用户裁决：TokenPlus 免费档下架，移除失效路由）：
+    // Strata 本地主档 → 云端免费池兜底。
     if (await strataUp()) {
       STRONG_PATCH = writeStrataPatch();
-      log('[strong-patch] 主档=Strata 本地 Qwen4（Xing4.1 不可用）');
+      log('[strong-patch] 主档=Strata 本地 Qwen4');
       return STRONG_PATCH;
     }
+    log('[strong-patch] Strata 不可用，探免费池');
     const model = pickFreeModels(registryStats(), FREE_STRONG_MODELS, 1)[0];
     if (model) STRONG_PATCH = writeStrongPatch(model);
-    else log('[strong-patch] Xing4.1/Strata 均不可用且免费池无模型，沿用默认 patch 文件');
+    else log('[strong-patch] Strata 不可用且免费池无模型，沿用默认 patch 文件');
   } catch { /* 读不到免费池就用默认 patch 文件 */ }
   return STRONG_PATCH;
 }
@@ -1210,7 +1141,7 @@ async function blockTask(issue, why, detail) {
     '**怎么继续**：',
     `- 大部分情况不用管：调度器会按退避（5/10/20/40/60 分钟）探活免费池，恢复后自动把单放回 \`agent:ready\`，最多自动重投 ${MAX_REQUEUE} 次，用完后会打 \`agent:blocked:manual\` 停下等人；`,
     '- 想立刻重试：等免费池好了（`python ~/.dsh/tools/free-models/fm.py stats --json` 看 ok 与额度），手动去掉 `agent:blocked`、重新打 `agent:ready`；',
-    '- 或者这张单可以花付费的钱：额外打 `model:paid` 再打 `agent:ready`，调度器会走 TokenPlus 的 `deepseek/deepseek-v4.1-flash-1017`；',
+    '- 或者这张单可以花付费的钱：额外打 `model:paid` 再打 `agent:ready`，调度器会走 TokenPlus 的 `deepseek/deepseek-v4.1-flash-1214`；',
     '- 想彻底关掉自动重投：调度器环境变量 `DSH_BLOCKED_AUTO_REQUEUE=0`；想恢复旧的「自动切付费」行为：`DSH_FREE_POOL_BLOCK=0`（两者独立）。',
   ].filter(Boolean).join(NL);
   await api('POST', `/repos/${REPO}/issues/${n}/comments`, { body }).catch(() => {});
@@ -1356,7 +1287,7 @@ async function recoverBlocked() {
         '**怎么接手**：',
         '- 先看这张单最后一次失败的评论/日志，判断是池子容量问题还是任务本身写不过；',
         '- 修好后去掉 `agent:blocked` 与 `agent:blocked:manual`、重新打 `agent:ready`（重投计数会重置）；',
-        '- 这张单可以花钱的话：加 `model:paid` 走 TokenPlus `deepseek/deepseek-v4.1-flash-1017`。',
+        '- 这张单可以花钱的话：加 `model:paid` 走 TokenPlus `deepseek/deepseek-v4.1-flash-1214`。',
       ].join(NL),
     }).catch(() => {});
     log(`[blocked] #${n} ${d.reason}`);
@@ -1574,7 +1505,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     if (useStrong) runEnv.DSH_HEADLESS_PATCH = STRONG_PATCH;
     // 付费是最后手段，但有一个例外：并发。modelscope 免费档必须串行（并发 6 只剩 7/37），
     // 已经有任务在跑时这个任务必然重叠，硬用免费档会互相挤、最后一齐超时。
-    // 这种情况下改走 TokenPlus 的 deepseek/deepseek-v4.1-flash-1017（付费档，2026-12-06 起替换失效的 deepseek 直连）。
+    // 这种情况下改走 TokenPlus 的 deepseek/deepseek-v4.1-flash-1214（付费档，2026-12-06 起替换失效的 deepseek 直连）。
     const forcePaidLabel = (issue.labels ?? []).some((l) => l.name === 'model:paid');
     const overlap = RUNNING_TASKS > 1;
     const quotaPaid = FORCE_PAID.has(n);
@@ -1588,7 +1519,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
       if (taskProxy?.patchFile) {
         runEnv.DSH_HEADLESS_PATCH = taskProxy.patchFile;
         runEnv.DSH_PROXY_TOKEN = taskProxy.token;
-        log(`${tag} 代理路由：${usePaid ? 'deepseek/deepseek-v4.1-flash-1017（付费·TokenPlus）' : '免费强档'}，真 key 不进 agent`);
+        log(`${tag} 代理路由：${usePaid ? 'deepseek/deepseek-v4.1-flash-1214（付费·TokenPlus）' : '免费强档'}，真 key 不进 agent`);
       } else {
         // #269 实测：代理失败（凭据缺失等）时原来「不给 patch」= headless 秒退，
         // 无人值守单永远跑不起来。兜底：保留直连强档 patch + 放开凭据注入——
@@ -1600,7 +1531,7 @@ async function runTask(issue, attempt = 1, priorFailure = '') {
     if (usePaid && !S4_ON) {
       runEnv.DSH_HEADLESS_PATCH = PAID_PATCH;
       if (forcePaid) log(`${tag} ⚠ 按 model:paid 使用付费模型（默认是免费池）`);
-      if (quotaPaid) log(`${tag} ⚠ 免费档额度用尽，本单改用 deepseek/deepseek-v4.1-flash-1017（付费·TokenPlus）`);
+      if (quotaPaid) log(`${tag} ⚠ 免费档额度用尽，本单改用 deepseek/deepseek-v4.1-flash-1214（付费·TokenPlus）`);
       else log(`${tag} ⇄ 有其它任务在跑（免费档不能并发），本单改用 deepseek-flash（付费，约 ¥0.1/单）`);
     }
     // 只有显式升级（model:strong / model:paid 导致的 .secrets 路由）才允许入口注入真实凭据。
