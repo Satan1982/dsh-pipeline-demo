@@ -37,6 +37,10 @@ SECRETS=${DSH_SECRETS_DIR:-$(dirname "$ROOT")/.secrets}
 # 传给 Windows 版 git 的路径（askpass/token/ssh 脚本）必须 Windows 形式：
 # MSYS 的 /d/... 只在 argv 里自动转换，环境变量不转换——git spawn 直接找不到（#267 实测）
 SECRETS_WIN=$(cygpath -w "$SECRETS" 2>/dev/null || echo "$SECRETS")
+# GIT_SSH_COMMAND 例外：git 把这条命令原样交给 shell 执行，Windows 反斜杠会被 shell 吃掉
+# （2026-12-20 实测 D:\code\.secrets/ssh-git.sh → D:code.secrets/ssh-git.sh: command not found），
+# 所以 ssh 包装器要传正斜杠形式（与 dispatch.mjs 的 SSH_WRAPPER 一致）。
+SECRETS_FWD=$(cygpath -m "$SECRETS" 2>/dev/null || echo "$SECRETS")
 # witness 密钥（验签 3/5 与补签共用）：只在这两步内联传，不全局导出——
 # 全局导出会让 verify.sh 里的链状态敏感测试（trust-verify 的 attestCommit/main --mirror）拿到真密钥走错分支
 WITNESS_KEY=${DSH_WITNESS_KEY:-$SECRETS/dispatch-ed25519.pem}
@@ -144,7 +148,7 @@ fi
 if [ "$PUSHED" != "1" ]; then
   echo "https 推不上去，改走 SSH 端点"
   if [ -f "$SECRETS/ssh-git.sh" ]; then
-    GIT_SSH_COMMAND="$SECRETS_WIN/ssh-git.sh" GIT_SSH_VARIANT=ssh \
+    GIT_SSH_COMMAND="$SECRETS_FWD/ssh-git.sh" GIT_SSH_VARIANT=ssh \
       "$GIT" push "$SSH_REMOTE" main:main
     PUSHED=1
   else
